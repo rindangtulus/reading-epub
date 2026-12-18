@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Don't scan the vendored library (13 MB) for class names. */
+@source not "../vendor";
 
 /*
  * Palet tema (lihat CLAUDE.md). Dipakai oleh UI aplikasi; nanti juga disuntikkan ke halaman buku.
