@@ -1,17 +1,22 @@
-# EPUB Reader (offline)
+# EPUB Reader
 
-Aplikasi desktop untuk membaca koleksi EPUB pribadi, **100% offline**: tanpa CDN, tanpa web font
-dari internet, tanpa analytics.
+Aplikasi desktop untuk membaca koleksi EPUB pribadi. **Offline-first**: semua fitur jalan tanpa
+internet. Satu-satunya pengecualian adalah mencari arti kata di Vocab, dan itu hanya terjadi saat
+kamu memintanya (atau bila opsi "Ambil arti otomatis saat online" dinyalakan).
 
 - Tauri 2 (Rust) + React + TypeScript + Vite + Tailwind CSS
 - Renderer EPUB: [foliate-js](https://github.com/johnfactotum/foliate-js), di-vendor ke
-  `src/vendor/foliate-js` (lihat `VENDOR.md` di folder tersebut)
+  `src/vendor/foliate-js` tanpa pdf.js (lihat `VENDOR.md` di folder tersebut)
+- Database: SQLite (`tauri-plugin-sql`) di app data directory
+
+Aplikasi hanya ditargetkan untuk Tauri; tidak ada mode browser.
 
 ## Prasyarat
 
 - Node.js 20+
-- Rust (stable) via [rustup](https://rustup.rs)
-- Windows: Microsoft C++ Build Tools (workload "Desktop development with C++") dan WebView2
+- Rust stable via [rustup](https://rustup.rs)
+- Windows: Visual Studio Build Tools 2022 dengan workload "Desktop development with C++"
+  (MSVC + Windows SDK) dan WebView2 (bawaan Windows 11)
 - Lihat juga <https://tauri.app/start/prerequisites/>
 
 ## Menjalankan
@@ -27,23 +32,36 @@ npm run build         # cek TypeScript + build frontend saja
 
 ```
 src/
-  features/reader/     halaman Reader, <foliate-view>, toolbar, daftar isi
-  features/library/    (fase berikutnya)
-  features/settings/   (fase berikutnya)
-  features/highlights/ (fase berikutnya)
-  lib/                 helper umum (buka file lewat dialog Tauri)
+  App.tsx, AppNav.tsx  shell aplikasi: sidebar Library / Vocab / Pengaturan, Reader layar penuh
+  features/
+    library/           halaman Library
+    reader/            Reader: <foliate-view>, toolbar, daftar isi
+    settings/          halaman Pengaturan
+    highlights/        highlight & catatan
+    vocab/             simpan kata & cari arti
+  lib/                 utilitas umum: buka file, DB, ikon, shortcut global
   types/               deklarasi tipe untuk foliate-js
-  vendor/foliate-js/   salinan foliate-js (tidak diubah)
+  assets/fonts/        font OFL yang di-bundle
+  vendor/foliate-js/   salinan foliate-js (tidak diubah, kecuali pdf.js dihapus)
 src-tauri/             sisi Rust, konfigurasi, CSP, capabilities
 ```
 
-## Privasi & keamanan
+## Privasi & jaringan
 
-- CSP di `src-tauri/tauri.conf.json` hanya mengizinkan `'self'`, `blob:`, `data:` dan IPC Tauri:
-  tidak ada host luar.
+- **CSP** (`src-tauri/tauri.conf.json`) hanya mengizinkan `'self'`, `blob:`, `data:` dan IPC
+  Tauri. Tidak ada host luar di CSP.
+- **Request jaringan** hanya lewat `tauri-plugin-http` dengan allowlist
+  (`src-tauri/capabilities/default.json`):
+  - `https://api.dictionaryapi.dev/*` (definisi bahasa Inggris)
+  - `https://api.mymemory.translated.net/*` (terjemahan ke bahasa Indonesia)
+  - `https://ssl.gstatic.com/dictionary/static/sounds/*` (audio pengucapan, diunduh jadi blob)
+- **Membuka browser** hanya lewat `tauri-plugin-opener`, dibatasi ke halaman kamus
+  (kbbi.kemdikbud.go.id, dictionary.cambridge.org, en.wiktionary.org). Izin lain dari opener:
+  menampilkan file di file manager.
 - Link eksternal di dalam buku tidak dibuka.
+- Tanpa CDN, Google Fonts, atau analytics; semua font di-bundle lokal.
 - File EPUB hanya dibaca (izin `fs:allow-read-file` untuk file yang dipilih lewat dialog), tidak
-  pernah diubah atau dipindah.
+  pernah diubah atau dipindah. Aplikasi hanya menyimpan path-nya.
 
 ## Lisensi
 
