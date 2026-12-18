@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import process from "node:process";
@@ -6,9 +6,32 @@ import { fileURLToPath } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
 
+/**
+ * pdf.js was removed from the vendored foliate-js (EPUB-only app, see VENDOR.md), but view.js
+ * still has `await import('./pdf.js')`. Resolve that one import to a stub so foliate-js stays
+ * unmodified and opening a PDF fails with a clear error instead of breaking the build.
+ */
+function foliateWithoutPdf(): Plugin {
+  const STUB_ID = "\0foliate-pdf-stub";
+  return {
+    name: "foliate-without-pdf",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (source === "./pdf.js" && importer && /[\\/]foliate-js[\\/]view\.js$/.test(importer)) {
+        return STUB_ID;
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== STUB_ID) return null;
+      return 'export const makePDF = () => { throw new Error("PDF tidak didukung: aplikasi ini khusus EPUB.") }';
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [foliateWithoutPdf(), react(), tailwindcss()],
 
   resolve: {
     // Vendored foliate-js, imported as "foliate-js/view.js" (types in src/types/foliate.d.ts).
