@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Project notes for Claude Code (local only)
+CLAUDE.md
