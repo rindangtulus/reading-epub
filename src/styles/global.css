@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/*
+ * Palet tema (lihat CLAUDE.md). Dipakai oleh UI aplikasi; nanti juga disuntikkan ke halaman buku.
+ * Tema aktif dipilih lewat atribut data-theme di <html>. Untuk menambah tema baru cukup tambah
+ * satu blok [data-theme="..."] berisi variabel --theme-*.
+ */
+:root,
+[data-theme="light"] {
+  --theme-bg: #ffffff;
+  --theme-text: #1a1a1a;
+  --theme-panel: #f5f5f5;
+  --theme-border: #e2e2e2;
+  --theme-muted: #6b6b6b;
+  --theme-accent: #3ba9d3;
+}
+
+[data-theme="sepia"] {
+  --theme-bg: #f4ecd8;
+  --theme-text: #5b4636;
+  --theme-panel: #ede3d1;
+  --theme-border: #ddd0b8;
+  --theme-muted: #8a7563;
+  --theme-accent: #3ba9d3;
+}
+
+[data-theme="dark"] {
+  --theme-bg: #1c1c1e;
+  --theme-text: #d6d6d6;
+  --theme-panel: #2a2a2d;
+  --theme-border: #3a3a3e;
+  --theme-muted: #9a9a9f;
+  --theme-accent: #5db8de;
+}
+
+/* Tailwind colors backed by the theme variables: bg-app, text-ink, bg-panel, border-line, ... */
+@theme inline {
+  --color-app: var(--theme-bg);
+  --color-ink: var(--theme-text);
+  --color-panel: var(--theme-panel);
+  --color-line: var(--theme-border);
+  --color-muted: var(--theme-muted);
+  --color-accent: var(--theme-accent);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--theme-bg);
+  color: var(--theme-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
