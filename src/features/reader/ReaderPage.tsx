@@ -1,11 +1,17 @@
-import { useCallback, useState } from "react";
-import { pickEpubFile } from "../../lib/openEpubFile";
+import { useEffect, useState } from "react";
+import { IconArrowLeft, IconChevronLeft, IconChevronRight } from "../../lib/icons";
+import { fileNameOf, readEpubFile } from "../../lib/openEpubFile";
 import { formatAuthors, getBookTitle } from "./bookMeta";
-import { IconChevronLeft, IconChevronRight, IconOpen } from "./icons";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { TocSidebar } from "./TocSidebar";
 import { useFoliateView } from "./useFoliateView";
 import { useReaderKeys } from "./useReaderKeys";
+
+interface ReaderPageProps {
+  /** Absolute path of the EPUB on disk; the single source the reader opens from. */
+  bookPath: string;
+  onBack(): void;
+}
 
 const sideButton =
   "flex h-full w-12 shrink-0 items-center justify-center text-muted transition-colors " +
@@ -14,44 +20,50 @@ const sideButton =
 
 const percentFormat = new Intl.NumberFormat("id", { style: "percent" });
 
-export function ReaderPage() {
+export function ReaderPage({ bookPath, onBack }: ReaderPageProps) {
   const reader = useFoliateView();
   const { book, location, status, openFile, goLeft, goRight, goTo } = reader;
 
-  const [fileName, setFileName] = useState("");
-  const [pickError, setPickError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
   const [tocOpen, setTocOpen] = useState(true);
 
-  const handleOpen = useCallback(async () => {
-    setPickError(null);
-    try {
-      const picked = await pickEpubFile();
-      if (!picked) return;
-      setFileName(picked.file.name);
-      await openFile(picked.file);
-    } catch (err) {
-      console.error(err);
-      setPickError(`File tidak bisa dibaca: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }, [openFile]);
+  // Read the file from its path, then hand it to foliate-js.
+  useEffect(() => {
+    let cancelled = false;
+    setReadError(null);
+    readEpubFile(bookPath)
+      .then((file) => (cancelled ? undefined : openFile(file)))
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        console.error(err);
+        setReadError(
+          `File tidak bisa dibaca: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookPath, openFile]);
 
-  useReaderKeys({ onLeft: goLeft, onRight: goRight, onOpen: handleOpen });
+  useReaderKeys({ onLeft: goLeft, onRight: goRight });
 
   const ready = status === "ready";
+  const errorMessage = readError ?? reader.error;
   const toc = book?.toc ?? [];
-  const title = book ? getBookTitle(book.metadata, fileName) : "EPUB Reader";
+  const fileName = fileNameOf(bookPath);
+  const title = book ? getBookTitle(book.metadata, fileName) : fileName;
   const author = book ? formatAuthors(book.metadata?.author) : "";
-  const errorMessage = pickError ?? reader.error;
 
   return (
     <div className="flex h-full flex-col bg-app text-ink">
       <ReaderToolbar
         title={title}
         author={author}
+        bookPath={bookPath}
         tocOpen={tocOpen}
         tocAvailable={book != null}
         onToggleToc={() => setTocOpen((v) => !v)}
-        onOpen={handleOpen}
+        onBack={onBack}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -85,31 +97,27 @@ export function ReaderPage() {
             <IconChevronRight width={28} height={28} />
           </button>
 
-          {status !== "ready" && (
+          {!ready && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-app p-6 text-center">
-              {status === "loading" ? (
+              {errorMessage ? (
+                <>
+                  <p className="max-w-md text-sm text-red-600" role="alert">
+                    {errorMessage}
+                  </p>
+                  <p className="max-w-md text-xs break-all text-muted">{bookPath}</p>
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    <IconArrowLeft width={18} height={18} />
+                    Kembali ke Library
+                  </button>
+                </>
+              ) : (
                 <p className="text-muted" role="status">
                   Membuka buku…
                 </p>
-              ) : (
-                <>
-                  {errorMessage ? (
-                    <p className="max-w-md text-sm text-red-600" role="alert">
-                      {errorMessage}
-                    </p>
-                  ) : (
-                    <p className="text-muted">Belum ada buku yang dibuka.</p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleOpen}
-                    className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  >
-                    <IconOpen width={18} height={18} />
-                    Buka file EPUB
-                  </button>
-                  <p className="text-xs text-muted">atau tekan Ctrl+O</p>
-                </>
               )}
             </div>
           )}

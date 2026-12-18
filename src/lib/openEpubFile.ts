@@ -1,46 +1,27 @@
-import { isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
 
-export interface OpenedEpub {
-  /** Absolute path on disk (Tauri) or the file name (browser fallback). Never modified. */
-  path: string;
-  file: File;
-}
-
 const EPUB_MIME = "application/epub+zip";
 
-const baseName = (path: string): string => path.split(/[\\/]/).pop() || "book.epub";
+/** File name part of a path (handles both / and \ separators). */
+export const fileNameOf = (path: string): string => path.split(/[\\/]/).pop() || path;
 
 /**
- * Lets the user pick an .epub file and returns its bytes as a File, read-only.
- * In Tauri: native dialog + fs plugin. Plain browser (`npm run dev` without Tauri): <input type=file>.
- * Resolves to null when the user cancels.
+ * Shows the native open dialog for one .epub file.
+ * Resolves to the absolute path (the only thing the app stores), or null when cancelled.
+ * The dialog plugin adds the chosen path to the fs scope for this session.
  */
-export async function pickEpubFile(): Promise<OpenedEpub | null> {
-  if (!isTauri()) return pickWithInput();
-
+export async function pickEpubPath(): Promise<string | null> {
   const path = await open({
     multiple: false,
     directory: false,
     filters: [{ name: "EPUB", extensions: ["epub"] }],
   });
-  if (typeof path !== "string") return null;
-
-  const bytes = await readFile(path);
-  return { path, file: new File([bytes], baseName(path), { type: EPUB_MIME }) };
+  return typeof path === "string" ? path : null;
 }
 
-function pickWithInput(): Promise<OpenedEpub | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = `.epub,${EPUB_MIME}`;
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
-      resolve(file ? { path: file.name, file } : null);
-    });
-    input.addEventListener("cancel", () => resolve(null));
-    input.click();
-  });
+/** Reads an EPUB from disk, read-only; the file itself is never modified or moved. */
+export async function readEpubFile(path: string): Promise<File> {
+  const bytes = await readFile(path);
+  return new File([bytes], fileNameOf(path), { type: EPUB_MIME });
 }

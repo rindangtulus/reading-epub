@@ -1,12 +1,14 @@
-import { IconOpen, IconToc } from "./icons";
+import { IconArrowLeft, IconToc } from "../../lib/icons";
 
 interface ReaderToolbarProps {
   title: string;
   author: string;
+  /** Full path of the EPUB on disk, shown as a tooltip on the title. */
+  bookPath: string;
   tocOpen: boolean;
   tocAvailable: boolean;
   onToggleToc(): void;
-  onOpen(): void;
+  onBack(): void;
 }
 
 const iconButton =
@@ -17,13 +19,23 @@ const iconButton =
 export function ReaderToolbar({
   title,
   author,
+  bookPath,
   tocOpen,
   tocAvailable,
   onToggleToc,
-  onOpen,
+  onBack,
 }: ReaderToolbarProps) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-2">
+      <button
+        type="button"
+        className={iconButton}
+        onClick={onBack}
+        aria-label="Kembali ke Library"
+        title="Kembali ke Library"
+      >
+        <IconArrowLeft />
+      </button>
       <button
         type="button"
         className={`${iconButton} ${tocOpen && tocAvailable ? "text-accent" : ""}`}
@@ -35,17 +47,8 @@ export function ReaderToolbar({
       >
         <IconToc />
       </button>
-      <button
-        type="button"
-        className={iconButton}
-        onClick={onOpen}
-        aria-label="Buka file EPUB"
-        title="Buka file EPUB (Ctrl+O)"
-      >
-        <IconOpen />
-      </button>
 
-      <div className="min-w-0 flex-1 px-2 text-center leading-tight">
+      <div className="min-w-0 flex-1 px-2 text-center leading-tight" title={bookPath}>
         <div className="truncate text-sm font-medium">{title}</div>
         {author && <div className="truncate text-xs text-muted">{author}</div>}
       </div>

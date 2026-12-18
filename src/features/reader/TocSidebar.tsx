@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TocItem } from "foliate-js/view.js";
-import { IconChevronRight } from "./icons";
+import { IconChevronRight } from "../../lib/icons";
 
 interface TocSidebarProps {
   toc: TocItem[];
