@@ -25,3 +25,7 @@ dist-ssr
 
 # Project notes for Claude Code (local only)
 CLAUDE.md
+
+# Book files are never committed; put local test EPUBs in test-books/
+*.epub
+test-books/
