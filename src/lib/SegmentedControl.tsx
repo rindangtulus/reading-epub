@@ -13,6 +13,8 @@ interface SegmentedControlProps<T extends string> {
   onChange(value: T): void;
   /** Show only icons (labels stay as tooltips and accessible names). */
   iconOnly?: boolean;
+  /** Stretch over the available width, options sharing it equally. */
+  fullWidth?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   iconOnly = false,
+  fullWidth = false,
 }: SegmentedControlProps<T>) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -43,7 +46,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="inline-flex rounded-md border border-line bg-panel p-0.5"
+      className={`${fullWidth ? "flex w-full" : "inline-flex"} rounded-md border border-line bg-panel p-0.5`}
     >
       {options.map((o, i) => {
         const active = o.value === value;
@@ -61,7 +64,8 @@ export function SegmentedControl<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={
-              "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-body font-medium transition-colors " +
+              "inline-flex items-center justify-center gap-1.5 rounded px-2.5 py-1 text-body font-medium transition-colors " +
+              (fullWidth ? "min-w-0 flex-1 " : "") +
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent " +
               (active ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink")
             }
