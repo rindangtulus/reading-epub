@@ -63,7 +63,7 @@ export function SegmentedControl<T extends string>({
             className={
               "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-body font-medium transition-colors " +
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent " +
-              (active ? "bg-accent text-white shadow-sm" : "text-muted hover:text-ink")
+              (active ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:text-ink")
             }
           >
             {o.icon}

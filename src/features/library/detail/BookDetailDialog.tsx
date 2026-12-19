@@ -161,7 +161,7 @@ export function BookDetailDialog({
               <button
                 type="button"
                 onClick={() => onRelocate(book)}
-                className={`${actionButton} bg-accent text-white hover:brightness-95`}
+                className={`${actionButton} bg-accent text-on-accent hover:brightness-95`}
               >
                 Cari ulang file
               </button>
@@ -170,7 +170,7 @@ export function BookDetailDialog({
                 <button
                   type="button"
                   onClick={() => runAction(actions.primary)}
-                  className={`${actionButton} bg-accent text-white hover:brightness-95`}
+                  className={`${actionButton} bg-accent text-on-accent hover:brightness-95`}
                 >
                   {actions.primary.label}
                 </button>

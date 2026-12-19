@@ -10,27 +10,34 @@
 @source not "../vendor";
 
 /*
- * Palet tema (lihat CLAUDE.md). Dipakai oleh UI aplikasi; nanti juga disuntikkan ke halaman buku.
- * Tema aktif dipilih lewat atribut data-theme di <html>. Untuk menambah tema baru cukup tambah
- * satu blok [data-theme="..."] berisi variabel --theme-*.
+ * Palet tema (CLAUDE.md "Palet tema"), dipakai UI aplikasi. Halaman buku memakai nilai yang sama
+ * dari src/features/settings/reading/themes.ts (unit test menjaga keduanya tetap sama).
+ * Tema aktif dipilih lewat atribut data-theme di <html>, yang mengikuti tema baca. Tema baru:
+ * tambah satu blok [data-theme="..."] berisi variabel --theme-* (dan satu entri di themes.ts).
+ * Beda dari tabel CLAUDE.md, demi kontras WCAG AA (4,5:1): --theme-muted Sepia #75614D (bukan
+ * #8A7560), dan teks di tombol aksen (--theme-on-accent) gelap, bukan putih.
  */
 :root,
 [data-theme="light"] {
   --theme-bg: #ffffff;
   --theme-text: #1a1a1a;
-  --theme-panel: #f5f5f5;
-  --theme-border: #e2e2e2;
+  --theme-panel: #f5f5f4;
+  --theme-border: #e4e4e2;
   --theme-muted: #6b6b6b;
   --theme-accent: #3ba9d3;
+  --theme-on-accent: #0b2a36;
+  color-scheme: light;
 }
 
 [data-theme="sepia"] {
   --theme-bg: #f4ecd8;
   --theme-text: #5b4636;
   --theme-panel: #ede3d1;
-  --theme-border: #ddd0b8;
-  --theme-muted: #8a7563;
+  --theme-border: #dccfb8;
+  --theme-muted: #75614d;
   --theme-accent: #3ba9d3;
+  --theme-on-accent: #0b2a36;
+  color-scheme: light;
 }
 
 [data-theme="dark"] {
@@ -38,8 +45,10 @@
   --theme-text: #d6d6d6;
   --theme-panel: #2a2a2d;
   --theme-border: #3a3a3e;
-  --theme-muted: #9a9a9f;
+  --theme-muted: #8e8e93;
   --theme-accent: #5db8de;
+  --theme-on-accent: #0b2a36;
+  color-scheme: dark;
 }
 
 /*
@@ -91,6 +100,7 @@
   --color-line: var(--theme-border);
   --color-muted: var(--theme-muted);
   --color-accent: var(--theme-accent);
+  --color-on-accent: var(--theme-on-accent);
 }
 
 html,
