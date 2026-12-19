@@ -87,6 +87,9 @@ src-tauri/             sisi Rust, konfigurasi, CSP, capabilities
 - Frontend tidak punya izin tulis fs sama sekali. Database ada di app data dir (lewat
   tauri-plugin-sql), dan thumbnail cover ditulis oleh command Rust `save_cover` yang hanya
   menerima `<sha256>.webp|.jpg` ke folder `covers/` milik profil aktif.
+- Menutup jendela tidak butuh izin window tambahan: Rust menahan penutupan, mengirim event
+  `app:close-requested` agar halaman menyimpan posisi baca, lalu menutup lewat command
+  `finish_close` (atau otomatis setelah 2 detik bila halaman tidak menjawab).
 
 ## Lisensi
 

@@ -1,10 +1,12 @@
 mod profile;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{Manager, State, WebviewWindowBuilder};
+use tauri::{Emitter, Manager, State, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 use profile::Profile;
@@ -13,6 +15,18 @@ use profile::Profile;
 const DB_FILE_NAME: &str = "library.db";
 /// Upper bound for one cover thumbnail written by `save_cover`.
 const MAX_COVER_BYTES: usize = 5 * 1024 * 1024;
+/// Event asking the page to save unsaved state (reading position) before the app closes.
+const CLOSE_REQUESTED_EVENT: &str = "app:close-requested";
+/// How long the page gets to save before the window closes anyway.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Closing the main window waits for the page to flush its reading position (see
+/// `on_close_requested`). `closing` is set once a close is underway, so repeated clicks on the
+/// close button don't start more timers, and the second, real close goes through.
+#[derive(Default)]
+struct CloseGate {
+    closing: AtomicBool,
+}
 
 /// Locations owned by the app for the active data profile, resolved once at startup.
 #[derive(Serialize)]
@@ -26,12 +40,20 @@ struct AppPaths {
 }
 
 fn migrations() -> Vec<Migration> {
-    vec![Migration {
-        version: 1,
-        description: "books and settings",
-        sql: include_str!("../migrations/0001_init.sql"),
-        kind: MigrationKind::Up,
-    }]
+    vec![
+        Migration {
+            version: 1,
+            description: "books and settings",
+            sql: include_str!("../migrations/0001_init.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "books.finished_at",
+            sql: include_str!("../migrations/0002_finished_at.sql"),
+            kind: MigrationKind::Up,
+        },
+    ]
 }
 
 #[tauri::command]
@@ -101,6 +123,35 @@ fn delete_cover(name: String, paths: State<'_, AppPaths>) -> Result<(), String> 
     }
 }
 
+/// Called by the page once it has saved everything after `app:close-requested`.
+#[tauri::command]
+fn finish_close(window: Window) -> Result<(), String> {
+    window.destroy().map_err(|e| e.to_string())
+}
+
+/// The close button on the main window: instead of closing at once, ask the page to save its
+/// reading position (it then calls `finish_close`). If the page doesn't answer in time (hung or
+/// still loading), close anyway: the app must always be closable.
+fn on_close_requested(window: &Window, api: &tauri::CloseRequestApi) {
+    if window.label() != "main" {
+        return;
+    }
+    let gate = window.state::<CloseGate>();
+    if gate.closing.swap(true, Ordering::SeqCst) {
+        return; // a close is already waiting for the page; let it finish
+    }
+    api.prevent_close();
+    if window.emit(CLOSE_REQUESTED_EVENT, ()).is_err() {
+        let _ = window.destroy();
+        return;
+    }
+    let window = window.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(CLOSE_TIMEOUT);
+        let _ = window.destroy(); // no-op error if finish_close already closed it
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let profile = profile::from_env().unwrap_or_else(|message| {
@@ -118,6 +169,12 @@ pub fn run() {
         .plugin(tauri_plugin_persisted_scope::init_in_subdir(profile_subdir.clone()))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
+        .manage(CloseGate::default())
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                on_close_requested(window, api);
+            }
+        })
         .setup(move |app| {
             let mut data_dir = app.path().app_data_dir()?;
             if let Some(sub) = &profile_subdir {
@@ -143,7 +200,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_app_paths, save_cover, delete_cover])
+        .invoke_handler(tauri::generate_handler![get_app_paths, save_cover, delete_cover, finish_close])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
