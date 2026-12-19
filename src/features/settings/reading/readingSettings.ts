@@ -28,6 +28,8 @@ export interface ReadingSettings {
   hyphenation: boolean;
   pageLayout: PageLayout;
   flow: ReadingFlow;
+  /** Full screen: a small progress percentage in the corner while the footer is hidden. */
+  cornerProgress: boolean;
 }
 
 /** Ranges and steps of the number settings (CLAUDE.md "Daftar pengaturan"). */
@@ -56,6 +58,7 @@ export const DEFAULT_READING_SETTINGS: Readonly<ReadingSettings> = {
   hyphenation: true,
   pageLayout: "single",
   flow: "paginated",
+  cornerProgress: true,
 };
 
 const oneOf =
@@ -89,5 +92,6 @@ export function parseReadingSettings(raw: unknown): ReadingSettings {
     hyphenation: typeof v.hyphenation === "boolean" ? v.hyphenation : d.hyphenation,
     pageLayout: isPageLayout(v.pageLayout) ? v.pageLayout : d.pageLayout,
     flow: isFlow(v.flow) ? v.flow : d.flow,
+    cornerProgress: typeof v.cornerProgress === "boolean" ? v.cornerProgress : d.cornerProgress,
   };
 }

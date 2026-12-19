@@ -12,11 +12,13 @@ import { DEFAULT_READING_SETTINGS, RANGES } from "../settings/reading/readingSet
 import { THEME_IDS } from "../settings/reading/themes";
 import { stepValue } from "../../lib/stepValue";
 import { useElementWidth, useWindowWidth } from "../../lib/useElementSize";
+import { useWindowFullscreen } from "../../lib/useWindowFullscreen";
 import { READER_FONTS } from "../settings/reading/readerFonts";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { ReadingSettingsPanel } from "./ReadingSettingsPanel";
 import { TocSidebar } from "./TocSidebar";
 import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
+import { CHROME_ATTR, useAutoHideChrome } from "./useAutoHideChrome";
 import { useFoliateView } from "./useFoliateView";
 import { useReaderKeys } from "./useReaderKeys";
 
@@ -55,13 +57,33 @@ export function ReaderPage({
   onRelocate,
 }: ReaderPageProps) {
   const reader = useFoliateView();
-  const { book, location, status, openFile, goLeft, goRight, goTo, setStyles, setLayout } = reader;
+  const { book, location, status, openFile, goLeft, goRight, goTo, setStyles, setLayout, setCursorHidden } = reader;
   const bookPath = record.file_path;
 
   const [readError, setReadError] = useState<string | null>(null);
   const [fileMissing, setFileMissing] = useState(false);
   const [tocOpen, setTocOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Full screen (CLAUDE.md "Mode Layar Penuh"); leaving the Reader leaves full screen too.
+  const { fullscreen, setFullscreen, toggleFullscreen } = useWindowFullscreen({ exitOnUnmount: true });
+  // The table of contents closes in full screen (an open panel keeps the bars shown) and comes
+  // back as it was afterwards.
+  const [fullscreenSeen, setFullscreenSeen] = useState(fullscreen);
+  const [tocBeforeFullscreen, setTocBeforeFullscreen] = useState<boolean | null>(null);
+  if (fullscreen !== fullscreenSeen) {
+    setFullscreenSeen(fullscreen);
+    if (fullscreen) {
+      setTocBeforeFullscreen(tocOpen);
+      setTocOpen(false);
+    } else if (tocBeforeFullscreen !== null) {
+      setTocOpen(tocBeforeFullscreen);
+      setTocBeforeFullscreen(null);
+    }
+  }
+  const tocShown = book != null && tocOpen;
+  const { chromeVisible, cursorHidden } = useAutoHideChrome(fullscreen, settingsOpen || tocShown);
+  useEffect(() => setCursorHidden(cursorHidden), [cursorHidden, setCursorHidden]);
 
   // Reading settings → CSS for the book pages, applied live (and to the book about to open).
   // Text settings go into the pages as CSS; margin, columns and mode onto the paginator.
@@ -172,6 +194,13 @@ export function ReaderPage({
       const next = THEME_IDS[(THEME_IDS.indexOf(settings.theme) + 1) % THEME_IDS.length];
       update({ theme: next });
     },
+    onToggleFullscreen: toggleFullscreen,
+    // Esc, one step per press: open panel (the "Aa" dialog closes itself) → full screen.
+    onEscape: () => {
+      if (!fullscreen) return;
+      if (tocShown) setTocOpen(false);
+      else setFullscreen(false);
+    },
   });
 
   const ready = status === "ready";
@@ -181,7 +210,11 @@ export function ReaderPage({
   const author = record.author ?? (book ? formatAuthors(book.metadata?.author) : "");
 
   return (
-    <div className="flex h-full flex-col bg-app text-ink">
+    <div
+      className={
+        "relative flex h-full flex-col bg-app text-ink " + (cursorHidden ? "cursor-none [&_*]:cursor-none" : "")
+      }
+    >
       <ReaderToolbar
         title={title}
         author={author}
@@ -192,6 +225,10 @@ export function ReaderPage({
         onBack={onBack}
         settingsOpen={settingsOpen}
         onOpenSettings={() => setSettingsOpen(true)}
+        fullscreen={fullscreen}
+        onToggleFullscreen={toggleFullscreen}
+        overlay={fullscreen}
+        hidden={!chromeVisible}
       />
 
       {settingsOpen && (
@@ -203,8 +240,11 @@ export function ReaderPage({
       )}
 
       <div className="flex min-h-0 flex-1">
-        {book && tocOpen && (
-          <TocSidebar toc={toc} activeItem={location?.tocItem} onNavigate={goTo} />
+        {tocShown && (
+          // In full screen the bars lie over the page: keep the list clear of them.
+          <div className={`flex min-h-0 ${fullscreen ? "pt-12 pb-8" : ""}`}>
+            <TocSidebar toc={toc} activeItem={location?.tocItem} onNavigate={goTo} />
+          </div>
         )}
 
         <main className="relative flex min-w-0 flex-1">
@@ -273,12 +313,34 @@ export function ReaderPage({
         </main>
       </div>
 
-      <footer className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line px-4 text-caption text-muted">
+      <footer
+        {...{ [CHROME_ATTR]: "" }}
+        className={
+          "flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line bg-app px-4 " +
+          "text-caption text-muted transition-opacity duration-200 motion-reduce:transition-none " +
+          (fullscreen ? "absolute inset-x-0 bottom-0 z-20 " : "") +
+          (chromeVisible ? "opacity-100" : "pointer-events-none opacity-0")
+        }
+      >
         <span className="min-w-0 truncate">{ready ? (location?.tocItem?.label ?? "") : ""}</span>
         <span className="shrink-0 tabular-nums" title="Progres buku">
           {ready && position ? formatProgress(position.progress) : ""}
         </span>
       </footer>
+
+      {/* Full screen, footer hidden: the progress stays in the corner (setting, default on). */}
+      {fullscreen && settings.cornerProgress && ready && position && (
+        <div
+          aria-hidden="true"
+          className={
+            "pointer-events-none absolute right-4 bottom-2 z-10 text-caption text-muted tabular-nums " +
+            "transition-opacity duration-200 motion-reduce:transition-none " +
+            (chromeVisible ? "opacity-0" : "opacity-100")
+          }
+        >
+          {formatProgress(position.progress)}
+        </div>
+      )}
     </div>
   );
 }

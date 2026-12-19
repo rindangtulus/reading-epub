@@ -292,6 +292,15 @@ export function ReadingSettingsPanel({ fixedLayout, spreadSuppressed, onClose }:
               disabled={fixedLayout}
             />
           </Section>
+
+          <Section title="Layar penuh">
+            <ToggleSwitch
+              label="Persen di pojok"
+              description="Progres kecil di pojok bawah saat footer tersembunyi"
+              checked={settings.cornerProgress}
+              onChange={(cornerProgress) => update({ cornerProgress })}
+            />
+          </Section>
         </div>
 
         <footer className="shrink-0 border-t border-line p-4">

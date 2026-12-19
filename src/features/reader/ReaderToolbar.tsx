@@ -1,4 +1,5 @@
-import { IconArrowLeft, IconToc } from "../../lib/icons";
+import { IconArrowLeft, IconFullscreen, IconFullscreenExit, IconToc } from "../../lib/icons";
+import { CHROME_ATTR } from "./useAutoHideChrome";
 
 interface ReaderToolbarProps {
   title: string;
@@ -11,6 +12,11 @@ interface ReaderToolbarProps {
   onBack(): void;
   settingsOpen: boolean;
   onOpenSettings(): void;
+  fullscreen: boolean;
+  onToggleFullscreen(): void;
+  /** Full screen: laid over the book and faded out while idle. */
+  overlay: boolean;
+  hidden: boolean;
 }
 
 const iconButton =
@@ -28,9 +34,21 @@ export function ReaderToolbar({
   onBack,
   settingsOpen,
   onOpenSettings,
+  fullscreen,
+  onToggleFullscreen,
+  overlay,
+  hidden,
 }: ReaderToolbarProps) {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-2">
+    <header
+      {...{ [CHROME_ATTR]: "" }}
+      className={
+        "flex h-12 shrink-0 items-center gap-1 border-b border-line bg-app px-2 " +
+        "transition-opacity duration-200 motion-reduce:transition-none " +
+        (overlay ? "absolute inset-x-0 top-0 z-20 " : "") +
+        (hidden ? "pointer-events-none opacity-0" : "opacity-100")
+      }
+    >
       <button
         type="button"
         className={iconButton}
@@ -57,8 +75,18 @@ export function ReaderToolbar({
         {author && <div className="truncate text-caption text-muted">{author}</div>}
       </div>
 
-      {/* As wide as the two buttons on the left, so the title stays centered. */}
-      <div className="flex w-[76px] shrink-0 justify-end">
+      {/* Two buttons on each side, so the title stays centered. */}
+      <div className="flex shrink-0 justify-end gap-1">
+        <button
+          type="button"
+          className={iconButton}
+          onClick={onToggleFullscreen}
+          aria-label={fullscreen ? "Keluar dari layar penuh" : "Layar penuh"}
+          aria-pressed={fullscreen}
+          title={fullscreen ? "Keluar dari layar penuh (F11 atau Esc)" : "Layar penuh (F11)"}
+        >
+          {fullscreen ? <IconFullscreenExit /> : <IconFullscreen />}
+        </button>
         <button
           type="button"
           className={`${iconButton} text-[15px] font-semibold tracking-tight ${settingsOpen ? "text-accent" : ""}`}

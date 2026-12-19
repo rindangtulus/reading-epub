@@ -44,6 +44,8 @@ export interface FoliateViewApi {
    * position, and to every book opened later. Not for fixed-layout books.
    */
   setLayout(layout: PaginatorLayout): void;
+  /** Hides the mouse pointer over the book pages (full screen, idle). */
+  setCursorHidden(hidden: boolean): void;
 }
 
 function describeError(err: unknown): string {
@@ -72,6 +74,32 @@ function forwardKeys(doc: Document) {
     });
     if (!window.dispatchEvent(forwarded)) e.preventDefault();
   });
+}
+
+/**
+ * Re-dispatches mouse movement inside a book section's iframe on the main window, in the main
+ * window's coordinates, so full screen notices the pointer near the screen edges and wakes the
+ * hidden cursor.
+ */
+function forwardPointer(doc: Document) {
+  doc.addEventListener("mousemove", (e) => {
+    const frame = doc.defaultView?.frameElement;
+    if (!frame) return;
+    const rect = frame.getBoundingClientRect();
+    window.dispatchEvent(
+      new MouseEvent("mousemove", { clientX: rect.left + e.clientX, clientY: rect.top + e.clientY }),
+    );
+  });
+}
+
+const IDLE_ATTR = "data-reader-idle";
+
+/** Lets a section hide the mouse pointer (full screen, idle) by setting IDLE_ATTR on its root. */
+function prepareCursor(doc: Document, hidden: boolean) {
+  const style = doc.createElement("style");
+  style.textContent = `html[${IDLE_ATTR}], html[${IDLE_ATTR}] * { cursor: none !important; }`;
+  doc.head?.append(style);
+  doc.documentElement.toggleAttribute(IDLE_ATTR, hidden);
 }
 
 /**
@@ -167,6 +195,7 @@ export function useFoliateView(): FoliateViewApi {
   const openSeq = useRef(0);
   const stylesRef = useRef("");
   const layoutRef = useRef<PaginatorLayout | null>(null);
+  const cursorHiddenRef = useRef(false);
 
   const [status, setStatus] = useState<ReaderStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +237,8 @@ export function useFoliateView(): FoliateViewApi {
       view.addEventListener("load", (e) => {
         const { doc } = e.detail;
         forwardKeys(doc);
+        forwardPointer(doc);
+        prepareCursor(doc, cursorHiddenRef.current);
         // Hyphenation (hyphens: auto) needs a language: use the book's when the page has none.
         // Only the rendered copy changes, never the EPUB file.
         const root = doc.documentElement;
@@ -276,5 +307,15 @@ export function useFoliateView(): FoliateViewApi {
     if (viewRef.current) applyLayout(viewRef.current, layout);
   }, []);
 
-  return { containerRef, status, error, book, location, openFile, goLeft, goRight, goTo, setStyles, setLayout };
+  const setCursorHidden = useCallback((hidden: boolean) => {
+    cursorHiddenRef.current = hidden;
+    for (const { doc } of viewRef.current?.renderer?.getContents?.() ?? []) {
+      doc.documentElement.toggleAttribute(IDLE_ATTR, hidden);
+    }
+  }, []);
+
+  return {
+    containerRef, status, error, book, location, openFile, goLeft, goRight, goTo, setStyles, setLayout,
+    setCursorHidden,
+  };
 }

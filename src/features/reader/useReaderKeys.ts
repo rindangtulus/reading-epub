@@ -6,6 +6,9 @@ export interface ReaderKeyHandlers {
   /** +1 larger, -1 smaller, 0 back to the default size. */
   onFontSize(step: -1 | 0 | 1): void;
   onNextTheme(): void;
+  onToggleFullscreen(): void;
+  /** Esc that no open dialog took. */
+  onEscape(): void;
 }
 
 /** Text fields, sliders, selects: keys there belong to the control. */
@@ -32,6 +35,8 @@ const FONT_SIZE_KEYS: Readonly<Record<string, -1 | 0 | 1>> = {
  * - ArrowLeft / ArrowRight: page left / right (direction-aware in foliate-js)
  * - Ctrl/Cmd + = / - / 0: larger / smaller / default font size
  * - T: next theme
+ * - F11: full screen on / off
+ * - Esc: close an open panel, then leave full screen (see ReaderPage)
  */
 export function useReaderKeys(handlers: ReaderKeyHandlers) {
   const ref = useRef(handlers);
@@ -41,7 +46,19 @@ export function useReaderKeys(handlers: ReaderKeyHandlers) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || isTypingTarget(e.target)) return;
+      if (e.defaultPrevented) return;
+      // F11 works everywhere, also in a text field (it never types anything).
+      if (e.key === "F11" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        if (!e.repeat) ref.current.onToggleFullscreen();
+        return;
+      }
+      if (isTypingTarget(e.target)) return;
+      // An open dialog (the "Aa" panel, a confirmation) closes on Esc itself: that comes first.
+      if (e.key === "Escape") {
+        if (!e.repeat && !document.querySelector("dialog[open]")) ref.current.onEscape();
+        return;
+      }
       const command = e.ctrlKey || e.metaKey;
 
       if (command && !e.altKey) {
