@@ -23,8 +23,8 @@ export function SettingsPage() {
             <section key={s.title} className="flex flex-col gap-2">
               <SectionTitle>{s.title}</SectionTitle>
               <div className="rounded-lg border border-line bg-panel px-4 py-3">
-                <p className="text-sm">{s.summary}</p>
-                <p className="mt-1 text-xs text-muted">Segera hadir.</p>
+                <p className="text-body">{s.summary}</p>
+                <p className="mt-1 text-caption text-muted">Segera hadir.</p>
               </div>
             </section>
           ))}

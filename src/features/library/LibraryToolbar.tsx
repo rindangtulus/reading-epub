@@ -14,7 +14,7 @@ interface LibraryToolbarProps {
 }
 
 const control =
-  "h-8 rounded-md border border-line bg-app text-sm focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent";
+  "h-8 rounded-md border border-line bg-app text-body focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent";
 
 const count = new Intl.NumberFormat("id");
 
@@ -70,7 +70,7 @@ export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(
       </div>
 
       <div className="flex items-center gap-1.5">
-        <label htmlFor="library-sort" className="text-sm text-muted">
+        <label htmlFor="library-sort" className="text-body text-muted">
           Urutkan
         </label>
         <select
@@ -100,7 +100,7 @@ export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(
         </button>
       </div>
 
-      <p className="ml-auto text-sm text-muted tabular-nums" aria-live="polite">
+      <p className="ml-auto text-secondary text-muted tabular-nums" aria-live="polite">
         {shown === total ? `${count.format(total)} buku` : `${count.format(shown)} dari ${count.format(total)} buku`}
       </p>
     </div>

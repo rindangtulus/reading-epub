@@ -55,7 +55,7 @@ export function BookDescription({ bookId }: { bookId: number }) {
         id={`book-description-${bookId}`}
         ref={boxRef}
         className={
-          "text-sm leading-[1.625] [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 " +
+          "text-body leading-[1.625] [&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 " +
           "[&_li]:mb-0.5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 " +
           (expanded
             ? ""
@@ -71,7 +71,7 @@ export function BookDescription({ bookId }: { bookId: number }) {
           aria-expanded={expanded}
           aria-controls={`book-description-${bookId}`}
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1 text-sm font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+          className="mt-1 text-body font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
         >
           {expanded ? "Lebih sedikit" : "Selengkapnya"}
         </button>

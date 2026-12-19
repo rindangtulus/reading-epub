@@ -34,7 +34,7 @@ export function AppNav({ current, onNavigate }: AppNavProps) {
             onClick={() => onNavigate(page)}
             aria-current={active ? "page" : undefined}
             className={
-              "flex flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium transition-colors " +
+              "flex flex-col items-center gap-1 rounded-md px-1 py-2 text-label font-medium transition-colors " +
               "focus-visible:outline-2 focus-visible:outline-accent " +
               (active ? "bg-accent/15 text-accent" : "text-muted hover:bg-line/60 hover:text-ink")
             }

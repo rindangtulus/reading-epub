@@ -79,7 +79,7 @@ export function TocSidebar({ toc, activeItem, onNavigate }: TocSidebarProps) {
                 type="button"
                 ref={isActive ? activeRef : undefined}
                 className={
-                  "min-w-0 flex-1 rounded px-2 py-1.5 text-left text-sm leading-snug " +
+                  "min-w-0 flex-1 rounded px-2 py-1.5 text-left text-body " +
                   "hover:bg-line/60 focus-visible:outline-2 focus-visible:outline-accent " +
                   (isActive ? "font-medium text-accent" : "text-ink")
                 }
@@ -101,12 +101,12 @@ export function TocSidebar({ toc, activeItem, onNavigate }: TocSidebarProps) {
       aria-label="Daftar isi"
       className="flex h-full w-72 shrink-0 flex-col border-r border-line bg-panel"
     >
-      <h2 className="px-4 pt-4 pb-2 text-xs font-semibold tracking-wider text-muted">DAFTAR ISI</h2>
+      <h2 className="px-4 pt-4 pb-2 text-label font-semibold tracking-label text-muted uppercase">Daftar isi</h2>
       <div className="min-h-0 flex-1 overflow-y-auto pr-2 pb-4">
         {toc.length ? (
           renderItems(toc, 0)
         ) : (
-          <p className="px-4 text-sm text-muted">Buku ini tidak punya daftar isi.</p>
+          <p className="px-4 text-body text-muted">Buku ini tidak punya daftar isi.</p>
         )}
       </div>
     </nav>

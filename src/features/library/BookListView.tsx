@@ -202,16 +202,16 @@ const BookRow = memo(function BookRow({
       <BookThumb book={book} anchorId={book.id} />
 
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold" title={book.title}>
+        <p className="truncate text-heading" title={book.title}>
           {book.title}
         </p>
         {book.author && (
-          <p className="truncate text-sm text-muted" title={book.author}>
+          <p className="truncate text-secondary text-muted" title={book.author}>
             {book.author}
           </p>
         )}
         {isMissing && (
-          <p className="truncate text-xs text-red-600" title={book.file_path}>
+          <p className="truncate text-caption text-red-600" title={book.file_path}>
             File tidak ditemukan
           </p>
         )}
@@ -221,11 +221,11 @@ const BookRow = memo(function BookRow({
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
           <div className="h-full rounded-full bg-accent" style={{ width: progress }} />
         </div>
-        <span className="w-9 text-right text-xs text-muted tabular-nums">{progress}</span>
+        <span className="w-9 text-right text-caption text-muted tabular-nums">{progress}</span>
       </div>
 
       <p
-        className="hidden w-28 shrink-0 truncate text-right text-xs text-muted md:block"
+        className="hidden w-28 shrink-0 truncate text-right text-caption text-muted tabular-nums md:block"
         title={book.last_opened_at ? `Terakhir dibaca ${dateTimeFormat.format(new Date(book.last_opened_at))}` : undefined}
       >
         {lastRead}
@@ -244,7 +244,7 @@ const BookRow = memo(function BookRow({
           onActivate(book);
         }}
         className={
-          "-mr-2 inline-flex h-8 w-28 shrink-0 items-center justify-center gap-1.5 rounded-md border text-sm font-medium " +
+          "-mr-2 inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1.5 rounded-md border text-secondary font-medium " +
           "transition-opacity focus-visible:opacity-100 " +
           (isMissing
             ? "border-red-600/40 text-red-600 hover:bg-red-600/10 "

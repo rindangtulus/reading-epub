@@ -34,7 +34,7 @@ const DOUBLE_CLICK_MS = 500;
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const actionButton =
-  "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium " +
+  "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-body font-medium " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 /**
@@ -111,11 +111,11 @@ export function BookDetailDialog({
         <div ref={bodyRef} className="flex min-w-0 flex-col gap-5">
           <div className="flex items-start gap-2">
             <header className="min-w-0 flex-1">
-              <h2 id={titleId} className="text-2xl leading-tight font-semibold text-balance">
+              <h2 id={titleId} className="text-display text-balance">
                 {book.title}
               </h2>
-              {book.author && <p className="mt-1 text-muted">{book.author}</p>}
-              {series && <p className="mt-0.5 text-sm text-muted">Seri: {series}</p>}
+              {book.author && <p className="mt-1 text-heading font-normal text-muted">{book.author}</p>}
+              {series && <p className="mt-0.5 text-secondary text-muted">Seri: {series}</p>}
             </header>
             <ActionMenu
               label="Menu buku"
@@ -146,7 +146,7 @@ export function BookDetailDialog({
           </div>
 
           {isMissing && (
-            <p className="text-sm text-red-600" role="alert">
+            <p className="text-body text-red-600" role="alert">
               File tidak ditemukan. Mungkin sudah dipindah, diganti nama, atau dihapus.
             </p>
           )}
@@ -187,9 +187,9 @@ export function BookDetailDialog({
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
                 <div className="h-full rounded-full bg-accent" style={{ width: formatProgress(book.progress) }} />
               </div>
-              <span className="text-xs text-muted tabular-nums">{formatProgress(book.progress)}</span>
+              <span className="text-caption text-muted tabular-nums">{formatProgress(book.progress)}</span>
             </div>
-            <p className="mt-1.5 text-xs text-muted">
+            <p className="mt-1.5 text-caption text-muted tabular-nums">
               {book.last_opened_at
                 ? `Terakhir dibaca: ${formatRelative(book.last_opened_at)}`
                 : "Belum pernah dibaca"}
@@ -199,11 +199,11 @@ export function BookDetailDialog({
           <BookDescription bookId={book.id} />
 
           <details className="group rounded-md border border-line">
-            <summary className="cursor-pointer list-none px-3 py-2 text-sm font-medium select-none marker:hidden hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent">
+            <summary className="cursor-pointer list-none px-3 py-2 text-body font-medium select-none marker:hidden hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent">
               <span className="mr-1.5 inline-block text-muted transition-transform group-open:rotate-90">›</span>
               Detail lainnya
             </summary>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line px-3 py-3 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line px-3 py-3 text-body">
               <InfoRow label="Penerbit">{book.publisher}</InfoRow>
               <InfoRow label="Bahasa">{languageName(book.language)}</InfoRow>
               <InfoRow label="Tahun terbit">{publishedYear(book.published_date)}</InfoRow>

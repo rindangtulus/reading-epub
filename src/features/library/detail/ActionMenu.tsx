@@ -107,7 +107,7 @@ export function ActionMenu({ label, actions }: { label: string; actions: MenuAct
                 a.onSelect();
               }}
               className={
-                "flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm outline-none " +
+                "flex w-full items-center gap-2.5 px-3 py-2 text-left text-body outline-none " +
                 "hover:bg-panel focus-visible:bg-panel disabled:pointer-events-none disabled:opacity-40 " +
                 (a.danger ? "text-red-600" : "text-ink")
               }

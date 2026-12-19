@@ -1,4 +1,11 @@
 @import "tailwindcss";
+/*
+ * UI font: Inter (variable, weight + optical size axes; OFL-1.1), bundled by Vite from
+ * node_modules so nothing is fetched at runtime (font-src stays 'self'). Only the application
+ * chrome uses it: book pages render in foliate-js iframes, which don't inherit these styles.
+ */
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/inter/opsz-italic.css";
 /* Don't scan the vendored library (13 MB) for class names. */
 @source not "../vendor";
 
@@ -35,6 +42,47 @@
   --theme-accent: #5db8de;
 }
 
+/*
+ * UI type scale. Use these instead of Tailwind's text-xs/sm/lg/...; color stays a separate class
+ * (text-ink / text-muted). Weights: 400 text, 500 controls (buttons, tabs, menu), 600 titles.
+ *   text-display    24px  Detail Buku title
+ *   text-title      18px  page titles (Library, Vocab, Pengaturan)
+ *   text-heading    15px  item titles (List rows, empty states)
+ *   text-body       14px  default UI text, buttons, inputs, menus
+ *   text-secondary  13px  author, supporting lines, hints
+ *   text-caption    12px  metadata: progress %, dates, counters, status bar
+ *   text-label      11px  nav labels; with `uppercase tracking-label`, section titles ("TEMA")
+ */
+@theme {
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --text-display: 1.5rem;
+  --text-display--line-height: 1.25;
+  --text-display--letter-spacing: -0.022em;
+  --text-display--font-weight: 650;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.5rem;
+  --text-title--letter-spacing: -0.014em;
+  --text-title--font-weight: 600;
+  --text-heading: 0.9375rem;
+  --text-heading--line-height: 1.25rem;
+  --text-heading--letter-spacing: -0.009em;
+  --text-heading--font-weight: 600;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-body--letter-spacing: -0.006em;
+  --text-secondary: 0.8125rem;
+  --text-secondary--line-height: 1.125rem;
+  --text-secondary--letter-spacing: -0.003em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1rem;
+  --text-label--letter-spacing: 0.005em;
+
+  --tracking-label: 0.06em;
+}
+
 /* Tailwind colors backed by the theme variables: bg-app, text-ink, bg-panel, border-line, ... */
 @theme inline {
   --color-app: var(--theme-bg);
@@ -55,7 +103,11 @@ body,
 body {
   background: var(--theme-bg);
   color: var(--theme-text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  letter-spacing: var(--text-body--letter-spacing);
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
 }
 

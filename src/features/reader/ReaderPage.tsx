@@ -21,7 +21,7 @@ interface ReaderPageProps {
 }
 
 const actionButton =
-  "inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium " +
+  "inline-flex items-center gap-2 rounded-md px-4 py-2 text-body font-medium " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 const sideButton =
@@ -133,12 +133,12 @@ export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate 
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-app p-6 text-center">
               {fileMissing || errorMessage ? (
                 <>
-                  <p className="max-w-md text-sm text-red-600" role="alert">
+                  <p className="max-w-md text-body text-red-600" role="alert">
                     {fileMissing
                       ? "File tidak ditemukan. Mungkin sudah dipindah, diganti nama, atau dihapus."
                       : errorMessage}
                   </p>
-                  <p className="max-w-md text-xs break-all text-muted">{bookPath}</p>
+                  <p className="max-w-md text-caption break-all text-muted">{bookPath}</p>
                   <div className="flex flex-wrap justify-center gap-2">
                     {fileMissing && (
                       <button
@@ -169,7 +169,7 @@ export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate 
         </main>
       </div>
 
-      <footer className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line px-4 text-xs text-muted">
+      <footer className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line px-4 text-caption text-muted">
         <span className="min-w-0 truncate">{ready ? (location?.tocItem?.label ?? "") : ""}</span>
         <span className="shrink-0 tabular-nums">
           {ready && location ? percentFormat.format(location.fraction) : ""}

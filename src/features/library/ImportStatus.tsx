@@ -10,10 +10,10 @@ export function ImportStatus({ library }: { library: LibraryApi }) {
       {progress && (
         <div className="flex items-center gap-4 border-b border-line bg-panel px-6 py-3" role="status">
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-4 text-sm">
-              <span className="font-medium">Mengimpor {progressLabel(progress)}</span>
+            <div className="flex items-baseline justify-between gap-4 text-body">
+              <span className="font-medium tabular-nums">Mengimpor {progressLabel(progress)}</span>
               {progress.current && (
-                <span className="min-w-0 truncate text-xs text-muted">{progress.current}</span>
+                <span className="min-w-0 truncate text-caption text-muted">{progress.current}</span>
               )}
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
@@ -30,11 +30,11 @@ export function ImportStatus({ library }: { library: LibraryApi }) {
       )}
 
       {summary && (
-        <div className="flex items-start gap-4 border-b border-line bg-panel px-6 py-3 text-sm" role="status">
+        <div className="flex items-start gap-4 border-b border-line bg-panel px-6 py-3 text-body" role="status">
           <div className="min-w-0 flex-1">
             <p className="font-medium">{summaryLine(summary)}</p>
             {summary.failed.length > 0 && (
-              <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5 text-xs text-red-600">
+              <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5 text-caption text-red-600">
                 {summary.failed.map((f) => (
                   <li key={f.path} className="break-all" title={f.path}>
                     {failureLine(f)}
@@ -50,7 +50,7 @@ export function ImportStatus({ library }: { library: LibraryApi }) {
       )}
 
       {notice && (
-        <div className="flex items-start gap-4 border-b border-line px-6 py-3 text-sm" role="alert">
+        <div className="flex items-start gap-4 border-b border-line px-6 py-3 text-body" role="alert">
           <p className="min-w-0 flex-1 text-red-600">{notice}</p>
           <button type="button" className={secondaryButton} onClick={library.dismissNotice}>
             Tutup

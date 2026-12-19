@@ -44,7 +44,7 @@ export function BookThumb({ book, width = 40, anchorId }: BookThumbProps) {
     <div
       aria-hidden
       data-book-thumb={anchorId}
-      className="flex shrink-0 items-center justify-center rounded-sm text-sm font-semibold shadow-sm"
+      className="flex shrink-0 items-center justify-center rounded-sm text-body font-semibold shadow-sm"
       style={{ ...style, background: book.spine_color, color: book.spine_text_color }}
     >
       {book.title.trim().charAt(0).toUpperCase()}

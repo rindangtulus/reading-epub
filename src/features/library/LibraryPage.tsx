@@ -1,8 +1,9 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "../../lib/icons";
 import { PageHeader } from "../../lib/PageHeader";
 import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
 import { useSetting } from "../../lib/settings";
+import { EmptyState } from "../../lib/EmptyState";
 import { fileExists } from "../../lib/openEpubFile";
 import { BookListView, type BookListViewHandle } from "./BookListView";
 import { BookDetailDialog } from "./detail/BookDetailDialog";
@@ -194,24 +195,14 @@ export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) 
   );
 }
 
-function EmptyState({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <p className="text-muted">{title}</p>
-      {hint && <p className="text-xs text-muted">{hint}</p>}
-      {children}
-    </div>
-  );
-}
-
 function ViewPlaceholder({ view }: { view: Exclude<LibraryView, "list"> }) {
   const name = view === "grid" ? "Grid" : "Shelf";
   const Icon = view === "grid" ? IconViewGrid : IconViewShelf;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-muted">
-      <Icon width={40} height={40} />
-      <p>Tampilan {name} segera hadir.</p>
-      <p className="text-xs">Untuk sementara pakai tampilan List. Cari dan urutan di atas tetap berlaku nanti.</p>
-    </div>
+    <EmptyState
+      icon={<Icon width={40} height={40} />}
+      title={`Tampilan ${name} segera hadir.`}
+      hint="Untuk sementara pakai tampilan List. Cari dan urutan di atas tetap berlaku nanti."
+    />
   );
 }

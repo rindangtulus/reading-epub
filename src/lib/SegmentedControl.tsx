@@ -61,7 +61,7 @@ export function SegmentedControl<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={
-              "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-sm font-medium transition-colors " +
+              "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-body font-medium transition-colors " +
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent " +
               (active ? "bg-accent text-white shadow-sm" : "text-muted hover:text-ink")
             }

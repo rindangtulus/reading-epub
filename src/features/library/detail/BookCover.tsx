@@ -38,8 +38,8 @@ export const BookCover = forwardRef<HTMLDivElement, { book: CoverBook }>(functio
           className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center"
           style={{ color: book.spine_text_color }}
         >
-          <p className="line-clamp-5 text-lg leading-snug font-semibold">{book.title}</p>
-          {book.author && <p className="line-clamp-2 text-sm opacity-80">{book.author}</p>}
+          <p className="line-clamp-5 text-title">{book.title}</p>
+          {book.author && <p className="line-clamp-2 text-secondary opacity-80">{book.author}</p>}
         </div>
       )}
     </div>
