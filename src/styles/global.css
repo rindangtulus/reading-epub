@@ -58,3 +58,15 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Detail Buku and other modal dialogs: fade the backdrop in, unless reduced motion is asked. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]::backdrop {
+    animation: backdrop-in 160ms ease-out;
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}

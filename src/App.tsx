@@ -32,7 +32,9 @@ export default function App() {
       <div className="flex h-full bg-app text-ink" inert={readerOpen}>
         <AppNav current={page} onNavigate={setPage} />
         <main className="min-w-0 flex-1">
-          {page === "library" && <LibraryPage library={library} onOpenBook={setReaderBook} />}
+          {page === "library" && (
+            <LibraryPage library={library} onOpenBook={setReaderBook} covered={readerOpen} />
+          )}
           {page === "vocab" && <VocabPage />}
           {page === "settings" && <SettingsPage />}
         </main>

@@ -1,20 +1,22 @@
 import { useEffect, useState } from "react";
-import { coverUrl } from "../../lib/covers";
+import { coverUrl, loadedCoverUrl } from "../../lib/covers";
 import type { BookRecord } from "./booksRepo";
 
 interface BookThumbProps {
   book: Pick<BookRecord, "title" | "cover_file" | "spine_color" | "spine_text_color">;
   /** Width in px; height follows the 2:3 cover ratio. */
   width?: number;
+  /** Marks the thumbnail of this book id, so Detail Buku can grow its cover from here. */
+  anchorId?: number;
 }
 
 /** Cover thumbnail, or a box in the book's spine color with its initial when there's no cover. */
-export function BookThumb({ book, width = 40 }: BookThumbProps) {
-  const [src, setSrc] = useState<string | null>(null);
+export function BookThumb({ book, width = 40, anchorId }: BookThumbProps) {
+  const [src, setSrc] = useState<string | null>(() => loadedCoverUrl(book.cover_file) ?? null);
 
   useEffect(() => {
     let cancelled = false;
-    setSrc(null);
+    setSrc(loadedCoverUrl(book.cover_file) ?? null);
     if (book.cover_file) {
       coverUrl(book.cover_file)
         .then((url) => !cancelled && setSrc(url))
@@ -29,6 +31,7 @@ export function BookThumb({ book, width = 40 }: BookThumbProps) {
   if (src) {
     return (
       <img
+        data-book-thumb={anchorId}
         src={src}
         alt=""
         loading="lazy"
@@ -40,6 +43,7 @@ export function BookThumb({ book, width = 40 }: BookThumbProps) {
   return (
     <div
       aria-hidden
+      data-book-thumb={anchorId}
       className="flex shrink-0 items-center justify-center rounded-sm text-sm font-semibold shadow-sm"
       style={{ ...style, background: book.spine_color, color: book.spine_text_color }}
     >

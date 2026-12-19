@@ -1,0 +1,286 @@
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { IconClose, IconFolder, IconTrash } from "../../../lib/icons";
+import type { BookSummary } from "../booksRepo";
+import { formatProgress, formatRelative } from "../listing";
+import { ActionMenu } from "./ActionMenu";
+import { BookCover } from "./BookCover";
+import { BookDescription } from "./BookDescription";
+import {
+  estimatePages,
+  formatDate,
+  formatFileSize,
+  formatSeries,
+  languageName,
+  publishedYear,
+  readActionLabel,
+} from "./bookInfo";
+
+interface BookDetailDialogProps {
+  book: BookSummary;
+  isMissing: boolean;
+  onClose(): void;
+  /** "Baca sekarang" / "Lanjutkan membaca" (until Fase 3 both start at the beginning). */
+  onRead(book: BookSummary): void;
+  /** "Mulai dari awal". */
+  onReadFromStart(book: BookSummary): void;
+  onRelocate(book: BookSummary): void;
+  onReveal(book: BookSummary): void;
+  onRemove(book: BookSummary): void;
+}
+
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const actionButton =
+  "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+/**
+ * Detail Buku (CLAUDE.md): a modal <dialog> above the Library. Esc, the X button or a click
+ * outside closes it. The cover grows from the book's thumbnail in the list unless the system
+ * asks for reduced motion.
+ */
+export function BookDetailDialog({
+  book,
+  isMissing,
+  onClose,
+  onRead,
+  onReadFromStart,
+  onRelocate,
+  onReveal,
+  onRemove,
+}: BookDetailDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const coverRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Open as a modal on mount, close on unmount; animate the cover from the list thumbnail.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const returnFocus = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    // showModal focuses the first focusable element; start at the dialog itself instead so the
+    // main action is one Tab away and screen readers start with the title.
+    dialog.focus();
+
+    if (!prefersReducedMotion()) growFromThumbnail(book.id, coverRef.current, bodyRef.current, dialog);
+
+    return () => {
+      dialog.close();
+      if (returnFocus?.isConnected) returnFocus.focus();
+    };
+    // Only when the dialog opens for a book, not on every update of that book.
+  }, [book.id]);
+
+  const onCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
+    e.preventDefault(); // React owns the open state
+    onClose();
+  };
+  // A click on the dialog element itself (not its content) is a click on the backdrop.
+  const onDialogClick = (e: MouseEvent<HTMLDialogElement>) => {
+    if (e.target === e.currentTarget) onClose();
+  };
+
+  const series = formatSeries(book.series, book.series_index);
+  const started = book.progress > 0;
+  const titleId = `book-detail-title-${book.id}`;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={onCancel}
+      onClick={onDialogClick}
+      tabIndex={-1}
+      className={
+        "m-auto max-h-[88vh] w-[min(92vw,52rem)] overflow-hidden rounded-xl bg-app p-0 text-ink shadow-2xl outline-none " +
+        "backdrop:bg-black/45"
+      }
+    >
+      <div className="relative grid max-h-[88vh] grid-cols-1 gap-6 overflow-y-auto p-6 sm:grid-cols-[minmax(0,15rem)_1fr] sm:gap-8 sm:p-8">
+        <div className="mx-auto w-40 sm:w-full">
+          <BookCover ref={coverRef} book={book} />
+        </div>
+
+        <div ref={bodyRef} className="flex min-w-0 flex-col gap-5">
+          <div className="flex items-start gap-2">
+            <header className="min-w-0 flex-1">
+              <h2 id={titleId} className="text-2xl leading-tight font-semibold text-balance">
+                {book.title}
+              </h2>
+              {book.author && <p className="mt-1 text-muted">{book.author}</p>}
+              {series && <p className="mt-0.5 text-sm text-muted">Seri: {series}</p>}
+            </header>
+            <ActionMenu
+              label="Menu buku"
+              actions={[
+                {
+                  label: "Buka lokasi file",
+                  icon: <IconFolder width={18} height={18} />,
+                  onSelect: () => onReveal(book),
+                  disabled: isMissing,
+                },
+                {
+                  label: "Hapus dari Library…",
+                  icon: <IconTrash width={18} height={18} />,
+                  onSelect: () => onRemove(book),
+                  danger: true,
+                },
+              ]}
+            />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup"
+              title="Tutup (Esc)"
+              className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <IconClose width={20} height={20} />
+            </button>
+          </div>
+
+          {isMissing && (
+            <p className="text-sm text-red-600" role="alert">
+              File tidak ditemukan. Mungkin sudah dipindah, diganti nama, atau dihapus.
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {isMissing ? (
+              <button
+                type="button"
+                onClick={() => onRelocate(book)}
+                className={`${actionButton} bg-accent text-white hover:brightness-95`}
+              >
+                Cari ulang file
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onRead(book)}
+                  className={`${actionButton} bg-accent text-white hover:brightness-95`}
+                >
+                  {readActionLabel(book.progress)}
+                </button>
+                {started && (
+                  <button
+                    type="button"
+                    onClick={() => onReadFromStart(book)}
+                    className={`${actionButton} border border-line hover:bg-panel`}
+                  >
+                    Mulai dari awal
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          <div>
+            <div className="flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                <div className="h-full rounded-full bg-accent" style={{ width: formatProgress(book.progress) }} />
+              </div>
+              <span className="text-xs text-muted tabular-nums">{formatProgress(book.progress)}</span>
+            </div>
+            <p className="mt-1.5 text-xs text-muted">
+              {book.last_opened_at
+                ? `Terakhir dibaca: ${formatRelative(book.last_opened_at)}`
+                : "Belum pernah dibaca"}
+            </p>
+          </div>
+
+          <BookDescription bookId={book.id} />
+
+          <details className="group rounded-md border border-line">
+            <summary className="cursor-pointer list-none px-3 py-2 text-sm font-medium select-none marker:hidden hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent">
+              <span className="mr-1.5 inline-block text-muted transition-transform group-open:rotate-90">›</span>
+              Detail lainnya
+            </summary>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line px-3 py-3 text-sm">
+              <InfoRow label="Penerbit">{book.publisher}</InfoRow>
+              <InfoRow label="Bahasa">{languageName(book.language)}</InfoRow>
+              <InfoRow label="Tahun terbit">{publishedYear(book.published_date)}</InfoRow>
+              <InfoRow label="Estimasi">{estimatePages(book.length_estimate)}</InfoRow>
+              <InfoRow label="Ukuran file">{formatFileSize(book.file_size)}</InfoRow>
+              <InfoRow label="Lokasi file">
+                <span className="break-all select-text">{book.file_path}</span>
+              </InfoRow>
+              <InfoRow label="Ditambahkan">{formatDate(book.added_at)}</InfoRow>
+            </dl>
+          </details>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/** One "Detail lainnya" row; empty values are not shown at all. */
+function InfoRow({ label, children }: { label: string; children: ReactNode }) {
+  if (children == null || children === "") return null;
+  return (
+    <>
+      <dt className="text-muted">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </>
+  );
+}
+
+/**
+ * FLIP: the big cover starts at the list thumbnail's position and size and grows into place;
+ * the rest of the panel fades in. Skipped when the thumbnail is not on screen.
+ */
+function growFromThumbnail(
+  bookId: number,
+  cover: HTMLElement | null,
+  body: HTMLElement | null,
+  dialog: HTMLDialogElement,
+) {
+  const thumb = document.querySelector(`[data-book-thumb="${bookId}"]`);
+  const easing = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+  dialog.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+  body?.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], {
+    duration: 240,
+    delay: 80,
+    easing,
+    fill: "backwards",
+  });
+  if (!thumb || !cover) return;
+  const from = thumb.getBoundingClientRect();
+  const to = cover.getBoundingClientRect();
+  if (!from.width || !to.width) return;
+
+  // The flight starts outside the dialog box, which clips its content, so a fixed-position copy
+  // flies instead (fixed elements escape that clipping) and the real cover shows when it lands.
+  const ghost = cover.cloneNode(true) as HTMLElement;
+  Object.assign(ghost.style, {
+    position: "fixed",
+    left: `${to.left}px`,
+    top: `${to.top}px`,
+    width: `${to.width}px`,
+    height: `${to.height}px`,
+    margin: "0",
+    pointerEvents: "none",
+    zIndex: "1",
+  });
+  ghost.setAttribute("aria-hidden", "true");
+  dialog.appendChild(ghost);
+  cover.style.visibility = "hidden";
+  const flight = ghost.animate(
+    [
+      {
+        transformOrigin: "top left",
+        transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+        borderRadius: "2px",
+      },
+      { transformOrigin: "top left", transform: "none" },
+    ],
+    { duration: 300, easing },
+  );
+  const land = () => {
+    ghost.remove();
+    cover.style.visibility = "";
+  };
+  flight.onfinish = land;
+  flight.oncancel = land;
+}

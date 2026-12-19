@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { IconInfo } from "../../lib/icons";
 import { BookThumb } from "./BookThumb";
 import type { BookSummary } from "./booksRepo";
 import { secondaryButton } from "./buttons";
@@ -22,7 +23,9 @@ interface BookListViewProps {
   missing: ReadonlySet<number>;
   selectedId: number | null;
   onSelect(id: number): void;
-  /** Double-click or Enter. (Enter opens Detail Buku once that exists.) */
+  /** Enter or the ⓘ button: Detail Buku. */
+  onDetail(book: BookSummary): void;
+  /** Double-click or Ctrl/Cmd+Enter: the Reader (or "Cari ulang file" when the file is gone). */
   onOpen(book: BookSummary): void;
   onRelocate(book: BookSummary): void;
 }
@@ -52,7 +55,7 @@ function useNow(intervalMs = 60_000): Date {
  * mount and unmount.
  */
 export const BookListView = forwardRef<BookListViewHandle, BookListViewProps>(function BookListView(
-  { books, missing, selectedId, onSelect, onOpen, onRelocate },
+  { books, missing, selectedId, onSelect, onDetail, onOpen, onRelocate },
   ref,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -96,6 +99,13 @@ export const BookListView = forwardRef<BookListViewHandle, BookListViewProps>(fu
   );
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter" && selectedIndex >= 0 && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      const book = books[selectedIndex];
+      if (e.ctrlKey || e.metaKey) activate(book);
+      else onDetail(book);
+      return;
+    }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_HEIGHT) / ROW_HEIGHT) - 1);
     const moves: Record<string, number> = {
@@ -109,9 +119,6 @@ export const BookListView = forwardRef<BookListViewHandle, BookListViewProps>(fu
     if (e.key in moves) {
       e.preventDefault();
       selectIndex(moves[e.key]);
-    } else if (e.key === "Enter" && selectedIndex >= 0) {
-      e.preventDefault();
-      activate(books[selectedIndex]);
     }
   };
 
@@ -140,6 +147,7 @@ export const BookListView = forwardRef<BookListViewHandle, BookListViewProps>(fu
               lastRead={formatRelative(book.last_opened_at, now)}
               onSelect={onSelect}
               onActivate={activate}
+              onDetail={onDetail}
               onRelocate={onRelocate}
             />
           );
@@ -159,8 +167,12 @@ interface BookRowProps {
   lastRead: string;
   onSelect(id: number): void;
   onActivate(book: BookSummary): void;
+  onDetail(book: BookSummary): void;
   onRelocate(book: BookSummary): void;
 }
+
+/** Stops a click inside a row control from selecting/activating the row itself. */
+const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 
 const BookRow = memo(function BookRow({
   book,
@@ -172,6 +184,7 @@ const BookRow = memo(function BookRow({
   lastRead,
   onSelect,
   onActivate,
+  onDetail,
   onRelocate,
 }: BookRowProps) {
   const progress = formatProgress(book.progress);
@@ -185,14 +198,14 @@ const BookRow = memo(function BookRow({
       onMouseDown={() => onSelect(book.id)}
       onDoubleClick={() => onActivate(book)}
       className={
-        "absolute inset-x-0 flex cursor-default items-center gap-4 border-b border-line px-6 select-none " +
+        "group/row absolute inset-x-0 flex cursor-default items-center gap-4 border-b border-line px-6 select-none " +
         (selected
           ? "bg-accent/12 group-focus-visible:shadow-[inset_3px_0_0_var(--color-accent)]"
           : "hover:bg-panel/70")
       }
       style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
     >
-      <BookThumb book={book} />
+      <BookThumb book={book} anchorId={book.id} />
 
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold" title={book.title}>
@@ -215,8 +228,8 @@ const BookRow = memo(function BookRow({
           type="button"
           tabIndex={-1}
           className={secondaryButton}
-          onMouseDown={(e) => e.stopPropagation()}
-          onDoubleClick={(e) => e.stopPropagation()}
+          onMouseDown={stop}
+          onDoubleClick={stop}
           onClick={() => onRelocate(book)}
           title={`Pilih lokasi baru untuk ${book.file_path}`}
         >
@@ -237,6 +250,26 @@ const BookRow = memo(function BookRow({
       >
         {lastRead}
       </p>
+
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={`Detail ${book.title}`}
+        title="Detail buku (Enter)"
+        onMouseDown={stop}
+        onDoubleClick={stop}
+        onClick={() => {
+          onSelect(book.id);
+          onDetail(book);
+        }}
+        className={
+          "-mr-2 flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-opacity " +
+          "hover:bg-panel hover:text-ink " +
+          (selected ? "opacity-100" : "opacity-0 group-hover/row:opacity-100")
+        }
+      >
+        <IconInfo width={18} height={18} />
+      </button>
     </div>
   );
 });

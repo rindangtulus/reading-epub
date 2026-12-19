@@ -3,7 +3,9 @@ import { IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "../../lib/i
 import { PageHeader } from "../../lib/PageHeader";
 import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
 import { useSetting } from "../../lib/settings";
+import { fileExists } from "../../lib/openEpubFile";
 import { BookListView, type BookListViewHandle } from "./BookListView";
+import { BookDetailDialog } from "./detail/BookDetailDialog";
 import type { BookSummary } from "./booksRepo";
 import { primaryButton, secondaryButton } from "./buttons";
 import { ImportStatus } from "./ImportStatus";
@@ -24,15 +26,20 @@ const isView = (v: unknown): v is LibraryView => v === "list" || v === "grid" ||
 interface LibraryPageProps {
   library: LibraryApi;
   onOpenBook(book: BookSummary): void;
+  /** True while the Reader covers the Library: Detail Buku closes so it can't sit on top. */
+  covered: boolean;
 }
 
 /** Library: import actions, view toggle, search/sort, and the List view (Grid/Shelf to come). */
-export function LibraryPage({ library, onOpenBook }: LibraryPageProps) {
-  const { books, loaded, missing, progress, relocate } = library;
+export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) {
+  const { books, loaded, missing, progress, relocate, setMissing, removeBook, revealFile } = library;
   const [view, setView, viewLoaded] = useSetting<LibraryView>("library.view", "list", isView);
   const [sort, setSort] = useSetting("library.sort", DEFAULT_SORT, isSortState);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  /** Book shown in Detail Buku; read from `books` so updates (relocate) show right away. */
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const detailBook = detailId == null ? undefined : books.find((b) => b.id === detailId);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<BookListViewHandle>(null);
 
@@ -57,6 +64,36 @@ export function LibraryPage({ library, onOpenBook }: LibraryPageProps) {
   }, []);
 
   const onRelocate = useCallback((book: BookSummary) => void relocate(book), [relocate]);
+
+  const openDetail = useCallback(
+    (book: BookSummary) => {
+      setSelectedId(book.id);
+      setDetailId(book.id);
+      // Re-check the file: it may have moved since the Library was loaded.
+      void fileExists(book.file_path).then((ok) => setMissing(book.id, !ok));
+    },
+    [setMissing],
+  );
+  const closeDetail = useCallback(() => setDetailId(null), []);
+
+  // The Reader opened (e.g. Ctrl+O): a modal dialog would stay above it.
+  useEffect(() => {
+    if (covered) setDetailId(null);
+  }, [covered]);
+
+  const onRemove = useCallback(
+    async (book: BookSummary) => {
+      const index = shown.findIndex((b) => b.id === book.id);
+      const next = shown[index + 1] ?? shown[index - 1] ?? null;
+      if (await removeBook(book)) {
+        setDetailId(null);
+        setSelectedId(next?.id ?? null);
+        // The list is gone when that was the last match; keep focus somewhere useful.
+        if (!next) requestAnimationFrame(() => searchRef.current?.focus());
+      }
+    },
+    [removeBook, shown],
+  );
 
   const busy = progress != null;
   const searching = deferredQuery.trim() !== "";
@@ -134,11 +171,25 @@ export function LibraryPage({ library, onOpenBook }: LibraryPageProps) {
             missing={missing}
             selectedId={selectedId}
             onSelect={setSelectedId}
+            onDetail={openDetail}
             onOpen={onOpenBook}
             onRelocate={onRelocate}
           />
         )}
       </div>
+
+      {detailBook && (
+        <BookDetailDialog
+          book={detailBook}
+          isMissing={missing.has(detailBook.id)}
+          onClose={closeDetail}
+          onRead={onOpenBook}
+          onReadFromStart={onOpenBook}
+          onRelocate={onRelocate}
+          onReveal={revealFile}
+          onRemove={(book) => void onRemove(book)}
+        />
+      )}
     </div>
   );
 }
