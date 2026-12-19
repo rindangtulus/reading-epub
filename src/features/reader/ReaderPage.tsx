@@ -23,6 +23,7 @@ import { useFoliateView } from "./useFoliateView";
 import { useReaderKeys } from "./useReaderKeys";
 import { DEFAULT_HIGHLIGHT_COLOR, isHighlightColor, type HighlightColor } from "../highlights/highlightColors";
 import { SelectionPopup } from "../highlights/SelectionPopup";
+import { useActiveHighlight } from "../highlights/useActiveHighlight";
 import { useHighlights } from "../highlights/useHighlights";
 import { useTextSelection } from "../highlights/useTextSelection";
 import { useSetting } from "../../lib/settings";
@@ -92,7 +93,18 @@ export function ReaderPage({
   // Highlights (CLAUDE.md "Highlight & Catatan"): the popup over selected text, and the saved
   // highlights drawn on the pages.
   const { selection, dismiss: dismissSelection } = useTextSelection(reader);
-  const { addHighlight } = useHighlights(reader, record.id, settings.theme);
+  const { highlights, addHighlight, recolorHighlight, removeHighlight } = useHighlights(
+    reader,
+    record.id,
+    settings.theme,
+  );
+  // A highlight clicked on the page: the same popup, with its color marked and "Hapus".
+  const { active: activeHighlight, close: closeActiveHighlight } = useActiveHighlight(reader, highlights);
+  const activeRow = activeHighlight ? highlights.find((h) => h.id === activeHighlight.id) : undefined;
+  // Selecting text (e.g. a double click inside a highlight) takes over from a clicked highlight.
+  useEffect(() => {
+    if (selection) closeActiveHighlight();
+  }, [selection, closeActiveHighlight]);
   const [lastColor, setLastColor] = useSetting<HighlightColor>(
     "highlight.lastColor",
     DEFAULT_HIGHLIGHT_COLOR,
@@ -110,16 +122,25 @@ export function ReaderPage({
       setPopupError({ id: selection.id, message: "Highlight gagal disimpan. Coba lagi." });
     }
   };
-  const copySelection = async () => {
-    if (!selection) return;
-    const { id, text } = selection;
+  const copyText = async (id: number, text: string, done: () => void) => {
     try {
       await navigator.clipboard.writeText(text);
-      setTimeout(() => dismissSelection(), 600);
+      setTimeout(done, 600);
     } catch (err) {
       console.error(err);
       setPopupError({ id, message: "Teks gagal disalin." });
       throw err;
+    }
+  };
+  // Popup errors of a clicked highlight use negative ids, apart from selection ids.
+  const editHighlight = async (action: () => Promise<unknown>, message: string) => {
+    if (!activeRow) return;
+    try {
+      await action();
+      closeActiveHighlight();
+    } catch (err) {
+      console.error(err);
+      setPopupError({ id: -activeRow.id, message });
     }
   };
   const { chromeVisible, cursorHidden } = useAutoHideChrome(fullscreen, settingsOpen || tocShown);
@@ -238,6 +259,7 @@ export function ReaderPage({
     // full screen.
     onEscape: () => {
       if (selection) dismissSelection();
+      else if (activeHighlight) closeActiveHighlight();
       else if (!fullscreen) return;
       else if (tocShown) setTocOpen(false);
       else setFullscreen(false);
@@ -278,14 +300,35 @@ export function ReaderPage({
           anchor={selection.anchor}
           text={selection.text}
           theme={settings.theme}
-          lastColor={lastColor}
+          markedColor={lastColor}
           canHighlight={book?.rendition?.layout !== "pre-paginated"}
           error={popupError?.id === selection.id ? popupError.message : null}
           onColor={(color) => void highlightSelection(color)}
           // 4b: the note box opens here; for now "Catatan" highlights in the last color.
           onNote={() => void highlightSelection(lastColor)}
           onSaveWord={() => {}}
-          onCopy={copySelection}
+          onCopy={() => copyText(selection.id, selection.text, dismissSelection)}
+        />
+      )}
+
+      {!selection && activeHighlight && activeRow && (
+        <SelectionPopup
+          key={`highlight-${activeRow.id}`}
+          anchor={activeHighlight.anchor}
+          text={activeRow.text}
+          theme={settings.theme}
+          markedColor={activeRow.color}
+          activeColor
+          canHighlight
+          error={popupError?.id === -activeRow.id ? popupError.message : null}
+          onColor={(color) => {
+            if (color === activeRow.color) closeActiveHighlight();
+            else void editHighlight(() => recolorHighlight(activeRow, color), "Warna gagal diganti. Coba lagi.");
+          }}
+          // "Catatan" for an existing highlight opens its note: Fase 4b.
+          onSaveWord={() => {}}
+          onCopy={() => copyText(-activeRow.id, activeRow.text, closeActiveHighlight)}
+          onDelete={() => void editHighlight(() => removeHighlight(activeRow), "Highlight gagal dihapus. Coba lagi.")}
         />
       )}
 

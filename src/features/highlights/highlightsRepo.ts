@@ -16,7 +16,10 @@ export interface Highlight {
   updated_at: string;
 }
 
-export type NewHighlight = Pick<Highlight, "book_id" | "cfi_range" | "text" | "color" | "chapter_title">;
+export type NewHighlight = Pick<Highlight, "book_id" | "cfi_range" | "text" | "color" | "chapter_title"> & {
+  /** Notes of highlights merged into this one; null keeps the row's own note. */
+  note?: string | null;
+};
 
 const COLUMNS = "id, book_id, cfi_range, text, color, note, chapter_title, created_at, updated_at";
 
@@ -26,19 +29,27 @@ export async function listHighlights(bookId: number): Promise<Highlight[]> {
 }
 
 /**
- * Saves a highlight. The same text of the same book highlighted again keeps its row (and note)
- * and only takes the new color.
+ * Saves a highlight. The same text of the same book highlighted again keeps its row and only
+ * takes the new color (and the merged notes, when given).
  */
 export async function saveHighlight(h: NewHighlight): Promise<Highlight> {
   const db = await getDb();
   const rows = await db.select<Highlight[]>(
-    `INSERT INTO highlights (book_id, cfi_range, text, color, chapter_title)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO highlights (book_id, cfi_range, text, color, chapter_title, note)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (book_id, cfi_range) DO UPDATE SET
        color = excluded.color,
+       note = COALESCE(excluded.note, highlights.note),
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      RETURNING ${COLUMNS}`,
-    [h.book_id, h.cfi_range, h.text, h.color, h.chapter_title],
+    [h.book_id, h.cfi_range, h.text, h.color, h.chapter_title, h.note ?? null],
   );
   return rows[0];
+}
+
+export async function deleteHighlights(ids: readonly number[]): Promise<void> {
+  if (!ids.length) return;
+  const db = await getDb();
+  const params = ids.map((_, i) => `$${i + 1}`).join(", ");
+  await db.execute(`DELETE FROM highlights WHERE id IN (${params})`, [...ids]);
 }

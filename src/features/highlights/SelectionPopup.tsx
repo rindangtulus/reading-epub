@@ -18,16 +18,24 @@ interface SelectionPopupProps {
   anchor: Box;
   text: string;
   theme: ThemeId;
-  /** The color "Catatan" uses; marked among the swatches. */
-  lastColor: HighlightColor;
+  /**
+   * Marked among the swatches: the color "Catatan" will use (new text), or the color of the
+   * clicked highlight (`activeColor`).
+   */
+  markedColor: HighlightColor;
+  /** The popup is for an existing highlight: its color is the active one. */
+  activeColor?: boolean;
   /** False in fixed-layout books: foliate-js draws no highlights there, so only "Salin". */
   canHighlight: boolean;
   /** Shown in the popup when saving failed. */
   error: string | null;
   onColor(color: HighlightColor): void;
-  onNote(): void;
+  /** "Catatan"; left out to hide it. */
+  onNote?(): void;
   onSaveWord(): void;
   onCopy(): Promise<void>;
+  /** "Hapus", for an existing highlight. */
+  onDelete?(): void;
 }
 
 const textButton =
@@ -43,13 +51,15 @@ export function SelectionPopup({
   anchor,
   text,
   theme,
-  lastColor,
+  markedColor,
+  activeColor = false,
   canHighlight,
   error,
   onColor,
   onNote,
   onSaveWord,
   onCopy,
+  onDelete,
 }: SelectionPopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden", left: 0, top: 0 });
@@ -88,6 +98,7 @@ export function SelectionPopup({
                 type="button"
                 onClick={() => onColor(color)}
                 aria-label={`Highlight ${HIGHLIGHT_COLOR_LABELS[color].toLowerCase()}`}
+                aria-pressed={activeColor ? color === markedColor : undefined}
                 title={HIGHLIGHT_COLOR_LABELS[color]}
                 className="group flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent"
               >
@@ -95,21 +106,23 @@ export function SelectionPopup({
                   aria-hidden="true"
                   className={
                     "block h-6 w-6 rounded-full border border-ink/20 transition-transform group-hover:scale-110 " +
-                    (color === lastColor ? "ring-2 ring-accent ring-offset-2 ring-offset-panel" : "")
+                    (color === markedColor ? "ring-2 ring-accent ring-offset-2 ring-offset-panel" : "")
                   }
                   style={{ background: swatchColor(theme, color) }}
                 />
               </button>
             ))}
             <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={onNote}
-              className={textButton}
-              title={`Catatan (highlight ${HIGHLIGHT_COLOR_LABELS[lastColor].toLowerCase()})`}
-            >
-              Catatan
-            </button>
+            {onNote && (
+              <button
+                type="button"
+                onClick={onNote}
+                className={textButton}
+                title={`Catatan (highlight ${HIGHLIGHT_COLOR_LABELS[markedColor].toLowerCase()})`}
+              >
+                Catatan
+              </button>
+            )}
           </>
         )}
         {showSaveWord && (
@@ -126,6 +139,11 @@ export function SelectionPopup({
         >
           {copied ? "Tersalin" : "Salin"}
         </button>
+        {onDelete && (
+          <button type="button" onClick={onDelete} className={textButton}>
+            Hapus
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className="max-w-72 px-1.5 pb-0.5 text-caption text-red-600">

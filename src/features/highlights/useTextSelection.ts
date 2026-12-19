@@ -24,7 +24,7 @@ export function collapseWhitespace(text: string): string {
 }
 
 /** Visible part of `range` in window coordinates, clipped to `clip` (the reading area). */
-function anchorOf(doc: Document, range: Range, clip: Box): Box | null {
+export function anchorOf(doc: Document, range: Range, clip: Box): Box | null {
   const frame = doc.defaultView?.frameElement as HTMLElement | null | undefined;
   if (!frame?.isConnected) return null;
   const f = frame.getBoundingClientRect();
