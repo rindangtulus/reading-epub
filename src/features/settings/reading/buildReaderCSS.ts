@@ -48,8 +48,44 @@ function fontCSS(font: ReaderFont): string {
 }
 
 /**
- * The CSS injected into book pages (renderer.setStyles) for the reading settings. Pure: the
- * same settings give the same CSS. A setting at "Bawaan buku" writes no rule at all.
+ * Paragraphs the book clearly lays out on purpose (centered titles, dedications, poems, right-
+ * aligned signatures): alignment and indent settings leave them alone.
+ */
+const PLACED = '[class*="center" i], [class*="centre" i], [class*="right" i], [align], [style*="text-align" i]';
+const TEXT_BLOCKS = "p, li, blockquote, dd, dt";
+
+/** Decimal for CSS: at most 2 decimals, no trailing zeros (1.5, 0.25, 2). */
+const num = (n: number) => String(Number(n.toFixed(2)));
+
+function textCSS(s: ReadingSettings): string {
+  const rules = [
+    // Font size on the root: em/rem/% sizes of the book scale with it; body follows it.
+    `html { font-size: ${num(s.fontSize)}px !important; }`,
+    "body { font-size: 1rem !important; }",
+    `body, body :not(rt, rp, svg *, math *) { line-height: ${num(s.lineHeight)} !important; }`,
+  ];
+  if (s.paragraphSpacing > 0) {
+    rules.push(`body p { margin-block: 0 ${num(s.paragraphSpacing)}em !important; }`);
+  }
+  if (s.indent !== null) {
+    rules.push(`body p:not(${PLACED}) { text-indent: ${num(s.indent)}em !important; }`);
+  }
+  if (s.textAlign !== "publisher") {
+    rules.push(`body :is(${TEXT_BLOCKS}):not(${PLACED}) { text-align: ${s.textAlign} !important; }`);
+  }
+  // Hyphenation follows the document's lang (set from the book's language when it has none).
+  const hyphens = s.hyphenation ? "auto" : "manual";
+  rules.push(
+    `body, body :is(${TEXT_BLOCKS}, div) { -webkit-hyphens: ${hyphens} !important; hyphens: ${hyphens} !important; }`,
+  );
+  return rules.join("\n");
+}
+
+/**
+ * The CSS injected into book pages (renderer.setStyles) for the reading settings: theme, font
+ * and text (size, spacing, alignment, hyphenation). Page layout (margin, columns, scrolling) is
+ * set on the paginator instead, see paginatorLayout. Pure: the same settings give the same CSS.
+ * A setting at "Bawaan buku" writes no rule at all.
  *
  * @param fonts the font catalog (READER_FONTS)
  * @param baseUrl the app's URL, for absolute font URLs: book pages are blob: documents
@@ -61,6 +97,6 @@ export function buildReaderCSS(
 ): string {
   const font = settings.font === PUBLISHER_FONT ? undefined : fonts.find((f) => f.id === settings.font);
   const faces = font ? fontFaceCSS(font, baseUrl) : "";
-  const rules = [themeCSS(settings), font ? fontCSS(font) : ""].filter(Boolean).join("\n");
+  const rules = [themeCSS(settings), font ? fontCSS(font) : "", textCSS(settings)].filter(Boolean).join("\n");
   return [faces, `@layer ${LAYER} {\n${rules}\n}`].filter(Boolean).join("\n");
 }

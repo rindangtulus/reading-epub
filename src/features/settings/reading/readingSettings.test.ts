@@ -12,21 +12,42 @@ const LICENSES = import.meta.glob<string>("../../../assets/fonts/*/OFL.txt", {
 
 describe("parseReadingSettings", () => {
   it("keeps valid values", () => {
-    expect(parseReadingSettings({ theme: "dark", font: "literata" })).toEqual({ theme: "dark", font: "literata" });
+    const stored = {
+      theme: "dark", font: "literata", fontSize: 22, lineHeight: 1.8, margin: 10, paragraphSpacing: 0.5,
+      indent: 1.5, textAlign: "left", hyphenation: false, pageLayout: "spread", flow: "scrolled",
+    };
+    expect(parseReadingSettings(stored)).toEqual(stored);
   });
 
   it("falls back per field for missing or invalid values", () => {
     expect(parseReadingSettings(undefined)).toEqual(DEFAULT_READING_SETTINGS);
     expect(parseReadingSettings("dark")).toEqual(DEFAULT_READING_SETTINGS);
-    expect(parseReadingSettings({ theme: "neon", font: "verdana", fontSize: 18 })).toEqual({
-      theme: "light",
-      font: "verdana",
+    // A value saved by Fase 3b (theme and font only) keeps both and gets defaults for the rest.
+    expect(parseReadingSettings({ theme: "sepia", font: "verdana" })).toEqual({
+      ...DEFAULT_READING_SETTINGS, theme: "sepia", font: "verdana",
     });
-    expect(parseReadingSettings({ theme: "sepia", font: "Comic Sans" })).toEqual({ theme: "sepia", font: "publisher" });
+    expect(parseReadingSettings({
+      theme: "neon", font: "Comic Sans", fontSize: "18", lineHeight: Number.NaN, textAlign: "center",
+      hyphenation: "yes", pageLayout: "triple", flow: "auto", indent: "1em",
+    })).toEqual(DEFAULT_READING_SETTINGS);
   });
 
-  it("defaults to the light theme and the book's own fonts (CLAUDE.md)", () => {
-    expect(DEFAULT_READING_SETTINGS).toEqual({ theme: "light", font: "publisher" });
+  it("clamps numbers to their range and step", () => {
+    const s = parseReadingSettings({ fontSize: 99, lineHeight: 1.53, margin: -4, paragraphSpacing: 0.6, indent: 2.8 });
+    expect(s).toMatchObject({ fontSize: 36, lineHeight: 1.5, margin: 0, paragraphSpacing: 0.5, indent: 3 });
+  });
+
+  it("keeps an indent of 0 apart from the book's own indent (null)", () => {
+    expect(parseReadingSettings({ indent: 0 }).indent).toBe(0);
+    expect(parseReadingSettings({ indent: null }).indent).toBeNull();
+    expect(parseReadingSettings({}).indent).toBeNull();
+  });
+
+  it("has the defaults of CLAUDE.md", () => {
+    expect(DEFAULT_READING_SETTINGS).toEqual({
+      theme: "light", font: "publisher", fontSize: 18, lineHeight: 1.5, margin: 6, paragraphSpacing: 0,
+      indent: null, textAlign: "justify", hyphenation: true, pageLayout: "single", flow: "paginated",
+    });
   });
 });
 

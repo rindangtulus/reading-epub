@@ -63,10 +63,49 @@ describe("buildReaderCSS", () => {
   });
 
   it("is pure: the same settings give the same CSS", () => {
-    const settings: ReadingSettings = { theme: "sepia", font: "literata" };
+    const settings: ReadingSettings = { ...DEFAULT_READING_SETTINGS, theme: "sepia", font: "literata" };
     const copy = { ...settings };
     expect(buildReaderCSS(settings, FONTS, BASE)).toBe(buildReaderCSS(settings, FONTS, BASE));
     expect(settings).toEqual(copy);
+  });
+});
+
+describe("buildReaderCSS: text", () => {
+  it("sets font size on the root and line height on text", () => {
+    const out = css({ fontSize: 22, lineHeight: 1.7 });
+    expect(out).toContain("html { font-size: 22px !important; }");
+    expect(out).toContain("body { font-size: 1rem !important; }");
+    expect(out).toContain("line-height: 1.7 !important;");
+  });
+
+  it("writes no paragraph spacing, indent or alignment rule at 'Bawaan buku'", () => {
+    const out = css({ paragraphSpacing: 0, indent: null, textAlign: "publisher" });
+    expect(out).not.toMatch(/margin-block|text-indent|text-align/);
+  });
+
+  it("writes paragraph spacing, indent (also 0) and alignment when chosen", () => {
+    const out = css({ paragraphSpacing: 0.75, indent: 0, textAlign: "left" });
+    expect(out).toContain("body p { margin-block: 0 0.75em !important; }");
+    expect(out).toMatch(/body p:not\([^)]*center[^)]*\) \{ text-indent: 0em !important; \}/);
+    expect(out).toMatch(/body :is\(p, li, blockquote, dd, dt\):not\(.*\[align\].*\) \{ text-align: left !important; \}/);
+    expect(css({ indent: 1.5 })).toContain("text-indent: 1.5em !important;");
+  });
+
+  it("justifies by default (CLAUDE.md), leaving centered paragraphs alone", () => {
+    const out = css({});
+    expect(out).toContain("text-align: justify !important;");
+    expect(out).toContain('[class*="center" i]');
+  });
+
+  it("hyphenates automatically, or only at soft hyphens when off", () => {
+    expect(css({ hyphenation: true })).toContain("hyphens: auto !important;");
+    expect(css({ hyphenation: false })).toContain("hyphens: manual !important;");
+  });
+
+  it("writes no layout rule: margin, columns and scrolling belong to the paginator", () => {
+    const a = css({ margin: 0, pageLayout: "single", flow: "paginated" });
+    const b = css({ margin: 20, pageLayout: "spread", flow: "scrolled" });
+    expect(a).toBe(b);
   });
 });
 
