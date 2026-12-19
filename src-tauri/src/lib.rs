@@ -1,4 +1,6 @@
 mod profile;
+#[cfg(feature = "test-hooks")]
+mod test_hooks;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -160,7 +162,7 @@ pub fn run() {
     });
     let profile_subdir = profile.as_ref().map(Profile::subdir);
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         // Remembers the fs scope granted through the import dialogs across restarts, per data
@@ -199,8 +201,26 @@ pub fn run() {
                 profile: profile.as_ref().map(|p| p.name().to_owned()),
             });
             Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![get_app_paths, save_cover, delete_cover, finish_close])
+        });
+
+    // Test-only commands exist only in builds with the `test-hooks` feature (npm run tauri:test).
+    #[cfg(not(feature = "test-hooks"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        get_app_paths,
+        save_cover,
+        delete_cover,
+        finish_close
+    ]);
+    #[cfg(feature = "test-hooks")]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        get_app_paths,
+        save_cover,
+        delete_cover,
+        finish_close,
+        test_hooks::test_import_paths
+    ]);
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

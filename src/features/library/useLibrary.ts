@@ -151,6 +151,21 @@ export function useLibrary(): LibraryApi {
     [refresh],
   );
 
+  // Test-only import without dialogs (npm run tauri:test). The condition is a build-time constant,
+  // so normal builds drop the dynamic import and the module with it.
+  useEffect(() => {
+    if (import.meta.env.VITE_TEST_HOOKS !== "1") return;
+    let uninstall: (() => void) | undefined;
+    let cancelled = false;
+    void import("../../lib/testHooks").then(({ installTestHooks }) => {
+      if (!cancelled) uninstall = installTestHooks(runImport, findEpubFiles);
+    });
+    return () => {
+      cancelled = true;
+      uninstall?.();
+    };
+  }, [runImport]);
+
   const guardDialog = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     try {
       return await fn();

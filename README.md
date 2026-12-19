@@ -44,6 +44,12 @@ app memakai data utama seperti biasa. `npm run tauri:test` juga memakai port dev
 build `src-tauri/target/test-profile`, jadi bisa berjalan bersamaan dengan `npm run tauri dev`.
 Hapus folder `profiles/test` untuk mengulang dari Library kosong.
 
+Khusus `npm run tauri:test`, app dibangun dengan cargo feature `test-hooks` dan `VITE_TEST_HOOKS=1`,
+sehingga uji otomatis bisa mengimpor tanpa dialog native:
+`await window.__readingEpubTest.importPaths(["C:\\...\\folder-atau-file.epub"])`. Command Rust
+`test_import_paths` di balik itu hanya bekerja di profil `test` dan tidak ada di build biasa
+maupun build rilis (`npm run tauri dev` / `npm run tauri build` tidak menyalakan feature itu).
+
 Scope file disimpan per profil lewat fork kecil `tauri-plugin-persisted-scope` di
 `src-tauri/plugins/` (versi asal, perubahan, dan cara update: `VENDOR.md` di folder itu).
 
