@@ -1,24 +1,25 @@
 import Database from "@tauri-apps/plugin-sql";
-import { appDataDir, join } from "@tauri-apps/api/path";
-
-/** SQLite file inside Tauri's app data directory (created at startup in src-tauri/src/lib.rs). */
-export const DB_FILE_NAME = "library.db";
+import { invoke } from "@tauri-apps/api/core";
 
 let dbPromise: Promise<Database> | null = null;
 
-/** Absolute path of the database file (shown later in Pengaturan → Data). */
-export async function getDbPath(): Promise<string> {
-  return join(await appDataDir(), DB_FILE_NAME);
+/**
+ * Connection string of the SQLite DB in the app data dir. It comes from the Rust side so it is
+ * byte-for-byte the URL the migrations (src-tauri/migrations) are registered under.
+ */
+async function getDbUrl(): Promise<string> {
+  return invoke<string>("get_db_url");
 }
 
-/**
- * Shared connection. tauri-plugin-sql resolves relative paths against the app *config* dir,
- * so an absolute path is passed to keep the DB in the app *data* dir as CLAUDE.md requires.
- * Tables and migrations are added by the features that need them.
- */
+/** Absolute path of the database file (shown later in Pengaturan → Data). */
+export async function getDbPath(): Promise<string> {
+  return (await getDbUrl()).replace(/^sqlite:/, "");
+}
+
+/** Shared connection; pending migrations run the first time it is opened. */
 export function getDb(): Promise<Database> {
-  dbPromise ??= getDbPath()
-    .then((path) => Database.load(`sqlite:${path}`))
+  dbPromise ??= getDbUrl()
+    .then((url) => Database.load(url))
     .catch((err: unknown) => {
       dbPromise = null; // allow a retry on the next call
       throw err;
