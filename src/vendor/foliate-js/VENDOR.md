@@ -32,6 +32,12 @@ Modul MOBI/FB2/CBZ dibiarkan untuk kemungkinan dukungan format lain nanti.
   langsung dari `book.resources.opf`. Cek ulang saat update; bila sudah diperbaiki di upstream,
   fallback itu boleh dihapus.
 
+- `paginator.js` `View.destroy()`: hanya melepas ResizeObserver dari `body` bagian buku bila
+  iframe masih terpasang (`contentDocument` belum `null`). Bila `<foliate-view>` dihancurkan
+  setelah DOM-nya dilepas, observer tertinggal di dokumen mati dan Chrome melapor
+  "ResizeObserver loop" setiap frame (±10% CPU saat diam). `useFoliateView` karena itu menutup
+  view di cleanup `useLayoutEffect` (sebelum React melepas DOM). Cek ulang saat update.
+
 ## Cara update
 
 ```sh

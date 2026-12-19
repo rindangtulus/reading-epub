@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import "foliate-js/view.js"; // registers the <foliate-view> custom element
 import {
   NotFoundError,
@@ -70,7 +70,11 @@ export function useFoliateView(): FoliateViewApi {
     view.remove();
   }, []);
 
-  useEffect(() => destroyView, [destroyView]);
+  // A layout-effect cleanup runs before React detaches the DOM. foliate-js's View.destroy()
+  // only unobserves the section body while the iframe is still attached; destroyed later (a
+  // plain useEffect cleanup), its ResizeObserver stays on a dead document and Chrome reports
+  // "ResizeObserver loop" every frame (~10% CPU) after the Reader is closed.
+  useLayoutEffect(() => destroyView, [destroyView]);
 
   const openFile = useCallback(
     async (file: File) => {
