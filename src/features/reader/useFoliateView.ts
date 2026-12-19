@@ -33,6 +33,11 @@ export interface FoliateViewApi {
   goLeft(): void;
   goRight(): void;
   goTo(href: string): void;
+  /**
+   * CSS for the book pages (buildReaderCSS), applied at once without moving the reading
+   * position, and to every book opened later.
+   */
+  setStyles(css: string): void;
 }
 
 function describeError(err: unknown): string {
@@ -109,6 +114,7 @@ export function useFoliateView(): FoliateViewApi {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<View | null>(null);
   const openSeq = useRef(0);
+  const stylesRef = useRef("");
 
   const [status, setStatus] = useState<ReaderStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -156,9 +162,11 @@ export function useFoliateView(): FoliateViewApi {
       try {
         await view.open(file);
         if (seq !== openSeq.current) return null;
-        // Defaults until the Reading Settings panel exists: single page, paginated.
+        // Layout defaults until the layout settings exist (Fase 3c): single page, paginated.
         view.renderer?.setAttribute("flow", "paginated");
         view.renderer?.setAttribute("max-column-count", "1");
+        // Before the first page renders, so it shows in the reader's theme and font right away.
+        view.renderer?.setStyles?.(stylesRef.current);
         setBook(view.book ?? null);
         const openedAt = await showSavedPosition(view, cfi);
         if (seq !== openSeq.current) return null;
@@ -189,5 +197,11 @@ export function useFoliateView(): FoliateViewApi {
     viewRef.current?.goTo(href).catch(console.error);
   }, []);
 
-  return { containerRef, status, error, book, location, openFile, goLeft, goRight, goTo };
+  const setStyles = useCallback((css: string) => {
+    stylesRef.current = css;
+    // The paginator keeps its anchor (the text at the top of the page) through the re-layout.
+    viewRef.current?.renderer?.setStyles?.(css);
+  }, []);
+
+  return { containerRef, status, error, book, location, openFile, goLeft, goRight, goTo, setStyles };
 }

@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { saveReadingPosition, type BookSummary, type SavedPosition } from "../library/booksRepo";
 import { formatProgress } from "../library/listing";
 import { beforeAppClose } from "../../lib/closeGuard";
 import { IconArrowLeft, IconChevronLeft, IconChevronRight } from "../../lib/icons";
 import { fileExists, readEpubFile } from "../../lib/openEpubFile";
 import { formatAuthors, getBookTitle } from "../../lib/bookMeta";
+import { buildReaderCSS } from "../settings/reading/buildReaderCSS";
+import { useReadingSettings } from "../settings/reading/ReadingSettingsContext";
+import { READER_FONTS } from "../settings/reading/readerFonts";
 import { ReaderToolbar } from "./ReaderToolbar";
+import { ReadingSettingsPanel } from "./ReadingSettingsPanel";
 import { TocSidebar } from "./TocSidebar";
 import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
 import { useFoliateView } from "./useFoliateView";
@@ -46,12 +50,18 @@ export function ReaderPage({
   onRelocate,
 }: ReaderPageProps) {
   const reader = useFoliateView();
-  const { book, location, status, openFile, goLeft, goRight, goTo } = reader;
+  const { book, location, status, openFile, goLeft, goRight, goTo, setStyles } = reader;
   const bookPath = record.file_path;
 
   const [readError, setReadError] = useState<string | null>(null);
   const [fileMissing, setFileMissing] = useState(false);
   const [tocOpen, setTocOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Reading settings → CSS for the book pages, applied live (and to the book about to open).
+  const { settings } = useReadingSettings();
+  const readerCSS = useMemo(() => buildReaderCSS(settings, READER_FONTS, document.baseURI), [settings]);
+  useEffect(() => setStyles(readerCSS), [readerCSS, setStyles]);
 
   // Latest callbacks, without re-running the load effect when the parent re-renders.
   const callbacks = useRef({ onOpened, onFileStatus, onPositionSaved });
@@ -150,7 +160,16 @@ export function ReaderPage({
         tocAvailable={book != null}
         onToggleToc={() => setTocOpen((v) => !v)}
         onBack={onBack}
+        settingsOpen={settingsOpen}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
+
+      {settingsOpen && (
+        <ReadingSettingsPanel
+          fixedLayout={book?.rendition?.layout === "pre-paginated"}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1">
         {book && tocOpen && (

@@ -9,6 +9,8 @@ interface ReaderToolbarProps {
   tocAvailable: boolean;
   onToggleToc(): void;
   onBack(): void;
+  settingsOpen: boolean;
+  onOpenSettings(): void;
 }
 
 const iconButton =
@@ -24,6 +26,8 @@ export function ReaderToolbar({
   tocAvailable,
   onToggleToc,
   onBack,
+  settingsOpen,
+  onOpenSettings,
 }: ReaderToolbarProps) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-2">
@@ -53,8 +57,20 @@ export function ReaderToolbar({
         {author && <div className="truncate text-caption text-muted">{author}</div>}
       </div>
 
-      {/* Keeps the title centered against the two buttons on the left. */}
-      <div className="w-[76px] shrink-0" aria-hidden />
+      {/* As wide as the two buttons on the left, so the title stays centered. */}
+      <div className="flex w-[76px] shrink-0 justify-end">
+        <button
+          type="button"
+          className={`${iconButton} text-[15px] font-semibold tracking-tight ${settingsOpen ? "text-accent" : ""}`}
+          onClick={onOpenSettings}
+          aria-label="Pengaturan baca"
+          aria-haspopup="dialog"
+          aria-expanded={settingsOpen}
+          title="Pengaturan baca (Aa)"
+        >
+          Aa
+        </button>
+      </div>
     </header>
   );
 }
