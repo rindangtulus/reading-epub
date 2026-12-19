@@ -46,7 +46,17 @@ export interface FoliateViewApi {
   setLayout(layout: PaginatorLayout): void;
   /** Hides the mouse pointer over the book pages (full screen, idle). */
   setCursorHidden(hidden: boolean): void;
+  /**
+   * The current view's "load", "relocate", "create-overlay", "draw-annotation" and
+   * "show-annotation" events, passed on as they come (same `detail`, synchronously). Stays the
+   * same object while views come and go, so features can listen once.
+   */
+  events: EventTarget;
+  /** The current <foliate-view>, for annotations; null while none is open. */
+  getView(): View | null;
 }
+
+const PASSED_ON = ["load", "relocate", "create-overlay", "draw-annotation", "show-annotation"] as const;
 
 function describeError(err: unknown): string {
   if (err instanceof UnsupportedTypeError) return "Format file tidak didukung. Pilih file .epub.";
@@ -196,6 +206,7 @@ export function useFoliateView(): FoliateViewApi {
   const stylesRef = useRef("");
   const layoutRef = useRef<PaginatorLayout | null>(null);
   const cursorHiddenRef = useRef(false);
+  const [events] = useState(() => new EventTarget());
 
   const [status, setStatus] = useState<ReaderStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -231,6 +242,11 @@ export function useFoliateView(): FoliateViewApi {
 
       const view = document.createElement("foliate-view");
       view.className = "block h-full w-full";
+      for (const type of PASSED_ON) {
+        view.addEventListener(type, (e) => {
+          if (viewRef.current === view) events.dispatchEvent(new CustomEvent(type, { detail: (e as CustomEvent).detail }));
+        });
+      }
       view.addEventListener("relocate", (e) => {
         if (viewRef.current === view) setLocation({ ...e.detail, atEnd: view.renderer?.atEnd });
       });
@@ -307,6 +323,8 @@ export function useFoliateView(): FoliateViewApi {
     if (viewRef.current) applyLayout(viewRef.current, layout);
   }, []);
 
+  const getView = useCallback(() => viewRef.current, []);
+
   const setCursorHidden = useCallback((hidden: boolean) => {
     cursorHiddenRef.current = hidden;
     for (const { doc } of viewRef.current?.renderer?.getContents?.() ?? []) {
@@ -317,5 +335,7 @@ export function useFoliateView(): FoliateViewApi {
   return {
     containerRef, status, error, book, location, openFile, goLeft, goRight, goTo, setStyles, setLayout,
     setCursorHidden,
+    events,
+    getView,
   };
 }

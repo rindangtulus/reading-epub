@@ -47,7 +47,7 @@ export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
   { label: "Tema berikutnya", combos: [{ keys: ["T"], event: { key: "t" } }], action: "onNextTheme" },
   { label: "Layar penuh", combos: [{ keys: ["F11"], event: { key: "F11" } }], action: "onToggleFullscreen" },
   {
-    label: "Tutup panel, lalu keluar dari layar penuh",
+    label: "Tutup popup atau panel, lalu keluar dari layar penuh",
     combos: [{ keys: ["Esc"], event: { key: "Escape" } }],
     action: "onEscape",
   },

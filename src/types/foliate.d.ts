@@ -112,6 +112,27 @@ declare module "foliate-js/view.js" {
     load: CustomEvent<LoadDetail>;
     "external-link": CustomEvent<ExternalLinkDetail>;
     link: CustomEvent<{ a: HTMLAnchorElement; href: string }>;
+    /** A section's overlayer was created (the section was rendered): draw its annotations. */
+    "create-overlay": CustomEvent<{ index: number }>;
+    /** addAnnotation resolved the annotation's range: paint it with `draw`. */
+    "draw-annotation": CustomEvent<DrawAnnotationDetail>;
+    /** An annotation was clicked. */
+    "show-annotation": CustomEvent<{ value: string; index: number; range: Range }>;
+  }
+
+  /** What addAnnotation takes: `value` is the CFI; other fields travel to draw-annotation. */
+  export interface Annotation {
+    value: string;
+    [key: string]: unknown;
+  }
+
+  export type DrawFunction = (rects: DOMRectList, options?: Record<string, unknown>) => SVGElement;
+
+  export interface DrawAnnotationDetail {
+    draw(func: DrawFunction, options?: Record<string, unknown>): void;
+    annotation: Annotation;
+    doc: Document;
+    range: Range;
   }
 
   export class View extends HTMLElement {
@@ -131,6 +152,14 @@ declare module "foliate-js/view.js" {
     getSectionFractions(): number[];
     /** Maps a CFI to its section and an anchor in it; throws on a malformed CFI. */
     resolveCFI(cfi: string): ResolvedTarget;
+    /** The CFI of a range in section `index`. */
+    getCFI(index: number, range?: Range): string;
+    /**
+     * Draws an annotation when its section is shown (else nothing). Returns the section and the
+     * label of its table-of-contents entry.
+     */
+    addAnnotation(annotation: Annotation): Promise<{ index: number; label: string } | undefined>;
+    deleteAnnotation(annotation: Annotation): Promise<unknown>;
     history: { pushState(target: unknown): void };
 
     addEventListener<K extends keyof ViewEventMap>(
@@ -165,4 +194,13 @@ declare module "foliate-js/view.js" {
 
 interface HTMLElementTagNameMap {
   "foliate-view": import("foliate-js/view.js").View;
+}
+
+declare module "foliate-js/overlayer.js" {
+  import type { DrawFunction } from "foliate-js/view.js";
+  export class Overlayer {
+    static highlight: DrawFunction;
+    static underline: DrawFunction;
+    static outline: DrawFunction;
+  }
 }

@@ -21,6 +21,11 @@ import { createPositionSaver, positionFromRelocate, type PositionSaver } from ".
 import { CHROME_ATTR, useAutoHideChrome } from "./useAutoHideChrome";
 import { useFoliateView } from "./useFoliateView";
 import { useReaderKeys } from "./useReaderKeys";
+import { DEFAULT_HIGHLIGHT_COLOR, isHighlightColor, type HighlightColor } from "../highlights/highlightColors";
+import { SelectionPopup } from "../highlights/SelectionPopup";
+import { useHighlights } from "../highlights/useHighlights";
+import { useTextSelection } from "../highlights/useTextSelection";
+import { useSetting } from "../../lib/settings";
 
 interface ReaderPageProps {
   /** Library record; `file_path` is the single source the reader opens from. */
@@ -64,6 +69,7 @@ export function ReaderPage({
   const [fileMissing, setFileMissing] = useState(false);
   const [tocOpen, setTocOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { settings, update } = useReadingSettings();
 
   // Full screen (CLAUDE.md "Mode Layar Penuh"); leaving the Reader leaves full screen too.
   const { fullscreen, setFullscreen, toggleFullscreen } = useWindowFullscreen({ exitOnUnmount: true });
@@ -82,12 +88,45 @@ export function ReaderPage({
     }
   }
   const tocShown = book != null && tocOpen;
+
+  // Highlights (CLAUDE.md "Highlight & Catatan"): the popup over selected text, and the saved
+  // highlights drawn on the pages.
+  const { selection, dismiss: dismissSelection } = useTextSelection(reader);
+  const { addHighlight } = useHighlights(reader, record.id, settings.theme);
+  const [lastColor, setLastColor] = useSetting<HighlightColor>(
+    "highlight.lastColor",
+    DEFAULT_HIGHLIGHT_COLOR,
+    isHighlightColor,
+  );
+  const [popupError, setPopupError] = useState<{ id: number; message: string } | null>(null);
+  const highlightSelection = async (color: HighlightColor) => {
+    if (!selection) return;
+    try {
+      await addHighlight(selection, color, location?.tocItem?.label ?? null);
+      setLastColor(color);
+      dismissSelection();
+    } catch (err) {
+      console.error(err);
+      setPopupError({ id: selection.id, message: "Highlight gagal disimpan. Coba lagi." });
+    }
+  };
+  const copySelection = async () => {
+    if (!selection) return;
+    const { id, text } = selection;
+    try {
+      await navigator.clipboard.writeText(text);
+      setTimeout(() => dismissSelection(), 600);
+    } catch (err) {
+      console.error(err);
+      setPopupError({ id, message: "Teks gagal disalin." });
+      throw err;
+    }
+  };
   const { chromeVisible, cursorHidden } = useAutoHideChrome(fullscreen, settingsOpen || tocShown);
   useEffect(() => setCursorHidden(cursorHidden), [cursorHidden, setCursorHidden]);
 
   // Reading settings → CSS for the book pages, applied live (and to the book about to open).
   // Text settings go into the pages as CSS; margin, columns and mode onto the paginator.
-  const { settings, update } = useReadingSettings();
   const readerCSS = useMemo(() => buildReaderCSS(settings, READER_FONTS, document.baseURI), [settings]);
   useEffect(() => setStyles(readerCSS), [readerCSS, setStyles]);
   const windowWidth = useWindowWidth();
@@ -195,10 +234,12 @@ export function ReaderPage({
       update({ theme: next });
     },
     onToggleFullscreen: toggleFullscreen,
-    // Esc, one step per press: open panel (the "Aa" dialog closes itself) → full screen.
+    // Esc, one step per press: selection popup → open panel (the "Aa" dialog closes itself) →
+    // full screen.
     onEscape: () => {
-      if (!fullscreen) return;
-      if (tocShown) setTocOpen(false);
+      if (selection) dismissSelection();
+      else if (!fullscreen) return;
+      else if (tocShown) setTocOpen(false);
       else setFullscreen(false);
     },
   });
@@ -230,6 +271,23 @@ export function ReaderPage({
         overlay={fullscreen}
         hidden={!chromeVisible}
       />
+
+      {selection && (
+        <SelectionPopup
+          key={selection.id}
+          anchor={selection.anchor}
+          text={selection.text}
+          theme={settings.theme}
+          lastColor={lastColor}
+          canHighlight={book?.rendition?.layout !== "pre-paginated"}
+          error={popupError?.id === selection.id ? popupError.message : null}
+          onColor={(color) => void highlightSelection(color)}
+          // 4b: the note box opens here; for now "Catatan" highlights in the last color.
+          onNote={() => void highlightSelection(lastColor)}
+          onSaveWord={() => {}}
+          onCopy={copySelection}
+        />
+      )}
 
       {settingsOpen && (
         <ReadingSettingsPanel
