@@ -4,7 +4,8 @@ import { snapToStep, stepValue } from "./stepValue";
 interface NumberStepperProps {
   /** Accessible name of the setting, e.g. "Ukuran font". */
   label: string;
-  value: number;
+  /** null: no value of its own (e.g. "Bawaan buku", see `nullLabel`). */
+  value: number | null;
   min: number;
   max: number;
   step: number;
@@ -15,6 +16,11 @@ interface NumberStepperProps {
   decreaseIcon?: ReactNode;
   increaseIcon?: ReactNode;
   disabled?: boolean;
+  /**
+   * Shown while the value is null; then decrease sets `min` and increase one step above it,
+   * and the slider rests at `min`.
+   */
+  nullLabel?: string;
 }
 
 const stepButton =
@@ -37,13 +43,18 @@ export function NumberStepper({
   decreaseIcon = "−",
   increaseIcon = "+",
   disabled = false,
+  nullLabel = "",
 }: NumberStepperProps) {
   const range = { min, max, step };
-  const current = snapToStep(value, range);
+  const isNull = value === null;
+  const current = isNull ? min : snapToStep(value, range);
+  const shown = isNull ? nullLabel : format(current);
   const set = (v: number) => {
     const next = snapToStep(v, range);
-    if (next !== current) onChange(next);
+    if (isNull || next !== current) onChange(next);
   };
+  const decrease = () => set(isNull ? min : stepValue(current, -1, range));
+  const increase = () => set(isNull ? min + step : stepValue(current, 1, range));
 
   return (
     <div className="flex flex-col gap-2">
@@ -51,21 +62,21 @@ export function NumberStepper({
         <button
           type="button"
           className={stepButton}
-          onClick={() => set(stepValue(current, -1, range))}
-          disabled={disabled || current <= min}
+          onClick={decrease}
+          disabled={disabled || (!isNull && current <= min)}
           aria-label={`Kurangi ${label.toLowerCase()}`}
           title={`Kurangi ${label.toLowerCase()}`}
         >
           {decreaseIcon}
         </button>
         <output className="text-body tabular-nums" aria-hidden>
-          {format(current)}
+          {shown}
         </output>
         <button
           type="button"
           className={stepButton}
-          onClick={() => set(stepValue(current, 1, range))}
-          disabled={disabled || current >= max}
+          onClick={increase}
+          disabled={disabled || (!isNull && current >= max)}
           aria-label={`Tambah ${label.toLowerCase()}`}
           title={`Tambah ${label.toLowerCase()}`}
         >
@@ -81,7 +92,7 @@ export function NumberStepper({
         value={current}
         disabled={disabled}
         aria-label={label}
-        aria-valuetext={format(current)}
+        aria-valuetext={shown}
         onChange={(e) => set(Number(e.currentTarget.value))}
       />
     </div>
