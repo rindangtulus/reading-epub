@@ -9,7 +9,13 @@ import {
   pickEpubPaths,
   readEpubBytes,
 } from "../../lib/openEpubFile";
-import { findBookByHash, listBooks, updateBookFile, type BookRecord } from "./booksRepo";
+import {
+  findBookByHash,
+  listBooks,
+  markBookOpened,
+  updateBookFile,
+  type BookSummary,
+} from "./booksRepo";
 import { errorMessage } from "./import/errors";
 import { importEpub, type ImportOutcome } from "./import/importEpub";
 import { findEpubFiles } from "./import/scanFolder";
@@ -19,7 +25,7 @@ import { summarize, type ImportProgress, type ImportSummary } from "./import/sum
 const EXISTS_CONCURRENCY = 4;
 
 export interface LibraryApi {
-  books: BookRecord[];
+  books: BookSummary[];
   loaded: boolean;
   /** Ids of books whose file can't be found (moved, renamed, deleted, or access lost). */
   missing: ReadonlySet<number>;
@@ -32,15 +38,17 @@ export interface LibraryApi {
   importFiles(): Promise<void>;
   importFolder(): Promise<void>;
   /** Ctrl+O: import one file and resolve to its book (new or existing), or null. */
-  importForReading(): Promise<BookRecord | null>;
+  importForReading(): Promise<BookSummary | null>;
   cancelImport(): void;
   /** "Cari ulang file": choose the book's new location; resolves to the updated book or null. */
-  relocate(book: BookRecord): Promise<BookRecord | null>;
+  relocate(book: BookSummary): Promise<BookSummary | null>;
   setMissing(id: number, isMissing: boolean): void;
+  /** Records that the book was opened now (for "Terakhir dibaca"). */
+  markOpened(id: number): void;
 }
 
 export function useLibrary(): LibraryApi {
-  const [books, setBooks] = useState<BookRecord[]>([]);
+  const [books, setBooks] = useState<BookSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [missing, setMissingSet] = useState<ReadonlySet<number>>(() => new Set());
   const [progress, setProgress] = useState<ImportProgress | null>(null);
@@ -61,7 +69,7 @@ export function useLibrary(): LibraryApi {
 
   /** Checks in the background which files are gone; results stream in per book. */
   const checkFiles = useCallback(
-    async (rows: BookRecord[]) => {
+    async (rows: BookSummary[]) => {
       const seq = ++checkSeq.current;
       let next = 0;
       const worker = async () => {
@@ -162,7 +170,7 @@ export function useLibrary(): LibraryApi {
   const cancelImport = useCallback(() => importing.current?.abort(), []);
 
   const relocate = useCallback(
-    async (book: BookRecord): Promise<BookRecord | null> => {
+    async (book: BookSummary): Promise<BookSummary | null> => {
       setNotice(null);
       const path = await guardDialog(pickEpubPath);
       if (!path) return null;
@@ -184,7 +192,7 @@ export function useLibrary(): LibraryApi {
           if (!ok) return null;
         }
         await updateBookFile(book.id, { path, hash, size: bytes.byteLength });
-        const updated: BookRecord = { ...book, file_path: path, file_hash: hash, file_size: bytes.byteLength };
+        const updated: BookSummary = { ...book, file_path: path, file_hash: hash, file_size: bytes.byteLength };
         setBooks((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
         setMissing(book.id, false);
         return updated;
@@ -196,6 +204,14 @@ export function useLibrary(): LibraryApi {
     },
     [guardDialog, setMissing],
   );
+
+  const markOpened = useCallback((id: number) => {
+    markBookOpened(id)
+      .then((at) =>
+        setBooks((prev) => prev.map((b) => (b.id === id ? { ...b, last_opened_at: at } : b))),
+      )
+      .catch((err: unknown) => console.error("last_opened_at not saved", err));
+  }, []);
 
   return {
     books,
@@ -212,5 +228,6 @@ export function useLibrary(): LibraryApi {
     cancelImport,
     relocate,
     setMissing,
+    markOpened,
   };
 }

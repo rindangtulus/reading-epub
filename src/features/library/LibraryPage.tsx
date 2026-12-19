@@ -1,32 +1,65 @@
-import { IconOpen } from "../../lib/icons";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "../../lib/icons";
 import { PageHeader } from "../../lib/PageHeader";
-import { BookThumb } from "./BookThumb";
-import type { BookRecord } from "./booksRepo";
-import { failureLine, progressLabel, summaryLine } from "./import/summary";
+import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
+import { useSetting } from "../../lib/settings";
+import { BookListView, type BookListViewHandle } from "./BookListView";
+import type { BookSummary } from "./booksRepo";
+import { primaryButton, secondaryButton } from "./buttons";
+import { ImportStatus } from "./ImportStatus";
+import { LibraryToolbar } from "./LibraryToolbar";
+import { DEFAULT_SORT, filterBooks, isSortState, sortBooks } from "./listing";
 import type { LibraryApi } from "./useLibrary";
+
+type LibraryView = "list" | "grid" | "shelf";
+
+const VIEW_OPTIONS: ReadonlyArray<SegmentOption<LibraryView>> = [
+  { value: "list", label: "List", icon: <IconViewList width={16} height={16} /> },
+  { value: "grid", label: "Grid", icon: <IconViewGrid width={16} height={16} /> },
+  { value: "shelf", label: "Shelf", icon: <IconViewShelf width={16} height={16} /> },
+];
+
+const isView = (v: unknown): v is LibraryView => v === "list" || v === "grid" || v === "shelf";
 
 interface LibraryPageProps {
   library: LibraryApi;
-  onOpenBook(book: BookRecord): void;
+  onOpenBook(book: BookSummary): void;
 }
 
-const primaryButton =
-  "inline-flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-medium text-white " +
-  "hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
-  "disabled:pointer-events-none disabled:opacity-50";
-
-const secondaryButton =
-  "inline-flex items-center gap-2 rounded-md border border-line px-3 py-1.5 text-sm font-medium " +
-  "hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
-  "disabled:pointer-events-none disabled:opacity-50";
-
-/**
- * Library (Fase 2a): import actions, progress, and a simple book list with file status.
- * The full List / Grid / Shelf views come in the next phase.
- */
+/** Library: import actions, view toggle, search/sort, and the List view (Grid/Shelf to come). */
 export function LibraryPage({ library, onOpenBook }: LibraryPageProps) {
-  const { books, loaded, missing, progress, summary, notice } = library;
+  const { books, loaded, missing, progress, relocate } = library;
+  const [view, setView, viewLoaded] = useSetting<LibraryView>("library.view", "list", isView);
+  const [sort, setSort] = useSetting("library.sort", DEFAULT_SORT, isSortState);
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<BookListViewHandle>(null);
+
+  // Typing stays responsive with thousands of books: filtering runs at lower priority.
+  const deferredQuery = useDeferredValue(query);
+  const sorted = useMemo(() => sortBooks(books, sort), [books, sort]);
+  const shown = useMemo(() => filterBooks(sorted, deferredQuery), [sorted, deferredQuery]);
+
+  // Ctrl/Cmd+F focuses the search box (not while the Reader covers the Library).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const input = searchRef.current;
+      if (!input || input.closest("[inert]")) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const onRelocate = useCallback((book: BookSummary) => void relocate(book), [relocate]);
+
   const busy = progress != null;
+  const searching = deferredQuery.trim() !== "";
 
   return (
     <div className="flex h-full flex-col">
@@ -34,6 +67,13 @@ export function LibraryPage({ library, onOpenBook }: LibraryPageProps) {
         title="Library"
         actions={
           <>
+            <SegmentedControl
+              label="Tampilan Library"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={setView}
+            />
+            <div className="mx-1 h-6 w-px bg-line" aria-hidden />
             <button
               type="button"
               className={primaryButton}
@@ -58,121 +98,69 @@ export function LibraryPage({ library, onOpenBook }: LibraryPageProps) {
         }
       />
 
-      {progress && (
-        <div className="flex items-center gap-4 border-b border-line bg-panel px-6 py-3" role="status">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-4 text-sm">
-              <span className="font-medium">Mengimpor {progressLabel(progress)}</span>
-              {progress.current && (
-                <span className="min-w-0 truncate text-xs text-muted">{progress.current}</span>
-              )}
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
-              <div
-                className="h-full rounded-full bg-accent transition-[width]"
-                style={{
-                  width: progress.total ? `${(progress.done / progress.total) * 100}%` : "0%",
-                }}
-              />
-            </div>
-          </div>
-          <button type="button" className={secondaryButton} onClick={library.cancelImport}>
-            Batal
-          </button>
-        </div>
+      <ImportStatus library={library} />
+
+      {loaded && books.length > 0 && (
+        <LibraryToolbar
+          ref={searchRef}
+          query={query}
+          onQueryChange={setQuery}
+          onSearchExit={() => listRef.current?.focus()}
+          sort={sort}
+          onSortChange={setSort}
+          shown={shown.length}
+          total={books.length}
+        />
       )}
 
-      {summary && (
-        <div className="flex items-start gap-4 border-b border-line bg-panel px-6 py-3 text-sm" role="status">
-          <div className="min-w-0 flex-1">
-            <p className="font-medium">{summaryLine(summary)}</p>
-            {summary.failed.length > 0 && (
-              <ul className="mt-1 list-disc pl-5 text-xs text-red-600">
-                {summary.failed.map((f) => (
-                  <li key={f.path} className="break-all" title={f.path}>
-                    {failureLine(f)}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <button type="button" className={secondaryButton} onClick={library.dismissSummary}>
-            Tutup
-          </button>
-        </div>
-      )}
-
-      {notice && (
-        <div className="flex items-start gap-4 border-b border-line px-6 py-3 text-sm" role="alert">
-          <p className="min-w-0 flex-1 text-red-600">{notice}</p>
-          <button type="button" className={secondaryButton} onClick={library.dismissNotice}>
-            Tutup
-          </button>
-        </div>
-      )}
-
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {loaded && books.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-            <p className="text-muted">Belum ada buku di Library.</p>
-            <p className="text-xs text-muted">
-              Impor file atau folder EPUB untuk mulai membaca, atau tekan Ctrl+O.
-            </p>
-          </div>
+      <div className="min-h-0 flex-1">
+        {!loaded || !viewLoaded ? null : books.length === 0 ? (
+          <EmptyState
+            title="Belum ada buku di Library."
+            hint="Impor file atau folder EPUB untuk mulai membaca, atau tekan Ctrl+O."
+          />
+        ) : view !== "list" ? (
+          <ViewPlaceholder view={view} />
+        ) : shown.length === 0 && searching ? (
+          <EmptyState title={`Tidak ada buku yang cocok dengan “${deferredQuery.trim()}”.`}>
+            <button type="button" className={secondaryButton} onClick={() => setQuery("")}>
+              Hapus pencarian
+            </button>
+          </EmptyState>
         ) : (
-          <ul className="divide-y divide-line" aria-label="Daftar buku">
-            {books.map((book) => (
-              <BookListRow
-                key={book.id}
-                book={book}
-                isMissing={missing.has(book.id)}
-                onOpen={() => onOpenBook(book)}
-                onRelocate={() => void library.relocate(book)}
-              />
-            ))}
-          </ul>
+          <BookListView
+            ref={listRef}
+            books={shown}
+            missing={missing}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onOpen={onOpenBook}
+            onRelocate={onRelocate}
+          />
         )}
       </div>
     </div>
   );
 }
 
-interface BookListRowProps {
-  book: BookRecord;
-  isMissing: boolean;
-  onOpen(): void;
-  onRelocate(): void;
+function EmptyState({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="text-muted">{title}</p>
+      {hint && <p className="text-xs text-muted">{hint}</p>}
+      {children}
+    </div>
+  );
 }
 
-function BookListRow({ book, isMissing, onOpen, onRelocate }: BookListRowProps) {
+function ViewPlaceholder({ view }: { view: Exclude<LibraryView, "list"> }) {
+  const name = view === "grid" ? "Grid" : "Shelf";
+  const Icon = view === "grid" ? IconViewGrid : IconViewShelf;
   return (
-    <li className="flex items-center gap-4 px-6 py-2.5 hover:bg-panel/60">
-      <BookThumb book={book} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold" title={book.title}>
-          {book.title}
-        </p>
-        {book.author && <p className="truncate text-sm text-muted">{book.author}</p>}
-        {isMissing && (
-          <p className="mt-0.5 truncate text-xs text-red-600" title={book.file_path}>
-            File tidak ditemukan: {book.file_path}
-          </p>
-        )}
-      </div>
-      {isMissing ? (
-        <button type="button" className={secondaryButton} onClick={onRelocate}>
-          Cari ulang file
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={secondaryButton}
-          onClick={onOpen}
-          aria-label={`Baca ${book.title}`}
-        >
-          Baca
-        </button>
-      )}
-    </li>
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-muted">
+      <Icon width={40} height={40} />
+      <p>Tampilan {name} segera hadir.</p>
+      <p className="text-xs">Untuk sementara pakai tampilan List. Cari dan urutan di atas tetap berlaku nanti.</p>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { BookRecord } from "../library/booksRepo";
+import type { BookSummary } from "../library/booksRepo";
 import { IconArrowLeft, IconChevronLeft, IconChevronRight } from "../../lib/icons";
 import { fileExists, readEpubFile } from "../../lib/openEpubFile";
 import { formatAuthors, getBookTitle } from "../../lib/bookMeta";
@@ -10,7 +10,7 @@ import { useReaderKeys } from "./useReaderKeys";
 
 interface ReaderPageProps {
   /** Library record; `file_path` is the single source the reader opens from. */
-  record: BookRecord;
+  record: BookSummary;
   onBack(): void;
   /** Called once the book is rendered. */
   onOpened(): void;

@@ -40,9 +40,17 @@ const COLUMNS = [
   "length_estimate",
 ] as const satisfies ReadonlyArray<keyof NewBook>;
 
-export async function listBooks(): Promise<BookRecord[]> {
+/** What the Library views need: every column except the (possibly long) description. */
+export type BookSummary = Omit<BookRecord, "description">;
+
+const SUMMARY_COLUMNS = `id, file_path, file_hash, file_size, title, author, publisher, language,
+  published_date, series, series_index, cover_file, spine_color, spine_text_color,
+  length_estimate, shelf_order, progress, last_cfi, added_at, last_opened_at`;
+
+/** All books, unsorted (the views sort in memory). */
+export async function listBooks(): Promise<BookSummary[]> {
   const db = await getDb();
-  return db.select<BookRecord[]>("SELECT * FROM books ORDER BY title COLLATE NOCASE");
+  return db.select<BookSummary[]>(`SELECT ${SUMMARY_COLUMNS} FROM books`);
 }
 
 export async function getBook(id: number): Promise<BookRecord | null> {
@@ -84,10 +92,10 @@ export async function updateBookFile(
   );
 }
 
-export async function markBookOpened(id: number): Promise<void> {
+/** Stamps the book as opened now; returns the stored timestamp. */
+export async function markBookOpened(id: number): Promise<string> {
+  const now = new Date().toISOString();
   const db = await getDb();
-  await db.execute(
-    "UPDATE books SET last_opened_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = $1",
-    [id],
-  );
+  await db.execute("UPDATE books SET last_opened_at = $1 WHERE id = $2", [now, id]);
+  return now;
 }

@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import { AppNav, type AppPage } from "./AppNav";
-import type { BookRecord } from "./features/library/booksRepo";
-import { markBookOpened } from "./features/library/booksRepo";
+import type { BookSummary } from "./features/library/booksRepo";
 import { LibraryPage } from "./features/library/LibraryPage";
 import { useLibrary } from "./features/library/useLibrary";
 import { ReaderPage } from "./features/reader/ReaderPage";
@@ -12,9 +11,9 @@ import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 export default function App() {
   const [page, setPage] = useState<AppPage>("library");
   /** The book open in the Reader, or null when the Reader is closed. */
-  const [readerBook, setReaderBook] = useState<BookRecord | null>(null);
+  const [readerBook, setReaderBook] = useState<BookSummary | null>(null);
   const library = useLibrary();
-  const { importForReading, relocate, setMissing } = library;
+  const { importForReading, relocate, setMissing, markOpened } = library;
 
   // Ctrl/Cmd+O: import one file into the Library, then open it.
   const importAndRead = useCallback(async () => {
@@ -48,7 +47,7 @@ export default function App() {
               setReaderBook(null);
               setPage("library");
             }}
-            onOpened={() => void markBookOpened(readerBook.id).catch(console.error)}
+            onOpened={() => markOpened(readerBook.id)}
             onFileStatus={(isMissing) => setMissing(readerBook.id, isMissing)}
             onRelocate={() => {
               void relocate(readerBook).then((updated) => {
