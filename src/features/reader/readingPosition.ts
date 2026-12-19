@@ -1,4 +1,5 @@
 import type { RelocateDetail } from "foliate-js/view.js";
+import { createDebouncedWriter, type DebouncedWriter, type Timers } from "../../lib/debouncedWriter";
 
 /** A reading position as stored in the books table. */
 export interface ReadingPosition {
@@ -29,54 +30,13 @@ export function positionFromRelocate(
   return { cfi: detail.cfi, progress: finished ? 1 : fraction, finished };
 }
 
-interface Timers {
-  setTimeout(fn: () => void, ms: number): unknown;
-  clearTimeout(handle: unknown): void;
-}
+export type PositionSaver = DebouncedWriter<ReadingPosition>;
 
-export interface PositionSaver {
-  /** Remembers the latest position; written after `delayMs` without newer positions. */
-  push(position: ReadingPosition): void;
-  /** Writes the pending position now (if any) and resolves once every write has finished. */
-  flush(): Promise<void>;
-}
-
-/**
- * Debounced, ordered writes: only the latest position is written, writes never overlap or
- * reorder, and a failed write is logged without blocking the next ones.
- */
+/** Debounced, ordered writes of the reading position (see createDebouncedWriter). */
 export function createPositionSaver(
   write: (position: ReadingPosition) => Promise<void>,
   delayMs = SAVE_DELAY_MS,
-  timers: Timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as number) },
+  timers?: Timers,
 ): PositionSaver {
-  let pending: ReadingPosition | null = null;
-  let timer: unknown = null;
-  let chain: Promise<void> = Promise.resolve();
-
-  const cancelTimer = () => {
-    if (timer != null) timers.clearTimeout(timer);
-    timer = null;
-  };
-
-  const writePending = () => {
-    cancelTimer();
-    const position = pending;
-    pending = null;
-    if (position) {
-      chain = chain.then(() => write(position)).catch((err: unknown) => {
-        console.error("Reading position not saved", err);
-      });
-    }
-    return chain;
-  };
-
-  return {
-    push(position) {
-      pending = position;
-      cancelTimer();
-      timer = timers.setTimeout(() => void writePending(), delayMs);
-    },
-    flush: writePending,
-  };
+  return createDebouncedWriter(write, delayMs, "Reading position not saved", timers);
 }
