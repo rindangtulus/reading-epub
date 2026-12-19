@@ -45,7 +45,7 @@ build `src-tauri/target/test-profile`, jadi bisa berjalan bersamaan dengan `npm 
 Hapus folder `profiles/test` untuk mengulang dari Library kosong.
 
 Scope file disimpan per profil lewat fork kecil `tauri-plugin-persisted-scope` di
-`src-tauri/plugins/` (alasan dan cara update: `FORK.md` di folder itu).
+`src-tauri/plugins/` (versi asal, perubahan, dan cara update: `VENDOR.md` di folder itu).
 
 ## Struktur
 

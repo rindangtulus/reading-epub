@@ -1,4 +1,4 @@
-# Fork of tauri-plugin-persisted-scope 2.5.0 (crates.io), see FORK.md.
+# Fork of tauri-plugin-persisted-scope 2.5.0 (crates.io), see VENDOR.md.
 [package]
 name = "tauri-plugin-persisted-scope"
 version = "2.5.0"

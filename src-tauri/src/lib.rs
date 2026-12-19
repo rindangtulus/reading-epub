@@ -113,7 +113,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         // Remembers the fs scope granted through the import dialogs across restarts, per data
-        // profile (local fork, see plugins/tauri-plugin-persisted-scope/FORK.md).
+        // profile (local fork, see plugins/tauri-plugin-persisted-scope/VENDOR.md).
         // Must be registered after the fs plugin.
         .plugin(tauri_plugin_persisted_scope::init_in_subdir(profile_subdir.clone()))
         .plugin(tauri_plugin_opener::init())
