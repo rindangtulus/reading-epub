@@ -2,9 +2,35 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import process from "node:process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
+
+/**
+ * Tauri only injects its CSP when it serves the built assets; during `tauri dev` on desktop the
+ * webview loads Vite directly and would run with no CSP at all. So the dev server sends the
+ * production CSP from tauri.conf.json (single source of truth), plus only what HMR needs:
+ * - script-src: the hash of the one inline script Vite injects, the React Refresh preamble
+ *   (computed from @vitejs/plugin-react's own preambleCode, so it follows plugin updates);
+ * - connect-src: the Vite HMR websocket.
+ */
+function devContentSecurityPolicy(): string {
+  const confPath = fileURLToPath(new URL("./src-tauri/tauri.conf.json", import.meta.url));
+  const conf = JSON.parse(readFileSync(confPath, "utf8")) as {
+    app: { security: { csp: Record<string, string> } };
+  };
+  const csp = { ...conf.app.security.csp };
+  const preamble = react.preambleCode.replace("__BASE__", "/");
+  const preambleHash = createHash("sha256").update(preamble).digest("base64");
+  const hmrSocket = host ? `ws://${host}:1421` : "ws://localhost:1420";
+  csp["script-src"] = `${csp["script-src"]} 'sha256-${preambleHash}'`;
+  csp["connect-src"] = `${csp["connect-src"]} ${hmrSocket}`;
+  return Object.entries(csp)
+    .map(([directive, sources]) => `${directive} ${sources}`)
+    .join("; ");
+}
 
 /**
  * pdf.js was removed from the vendored foliate-js (EPUB-only app, see VENDOR.md), but view.js
@@ -45,6 +71,7 @@ export default defineConfig(() => ({
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
+    headers: { "Content-Security-Policy": devContentSecurityPolicy() },
     port: 1420,
     strictPort: true,
     host: host || false,

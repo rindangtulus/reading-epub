@@ -34,20 +34,6 @@
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'none'"
-      },
-      "devCsp": {
-        "default-src": "'self'",
-        "script-src": "'self' 'unsafe-inline'",
-        "style-src": "'self' 'unsafe-inline' blob:",
-        "img-src": "'self' blob: data:",
-        "font-src": "'self' blob: data:",
-        "media-src": "'self' blob: data:",
-        "frame-src": "'self' blob:",
-        "worker-src": "'self' blob:",
-        "connect-src": "'self' ipc: http://ipc.localhost blob: data: ws://localhost:1420 ws://localhost:1421",
-        "object-src": "'none'",
-        "base-uri": "'self'",
-        "form-action": "'none'"
       }
     }
   },
