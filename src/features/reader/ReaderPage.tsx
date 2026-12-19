@@ -1,17 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { BookRecord } from "../library/booksRepo";
 import { IconArrowLeft, IconChevronLeft, IconChevronRight } from "../../lib/icons";
-import { fileNameOf, readEpubFile } from "../../lib/openEpubFile";
-import { formatAuthors, getBookTitle } from "./bookMeta";
+import { fileExists, readEpubFile } from "../../lib/openEpubFile";
+import { formatAuthors, getBookTitle } from "../../lib/bookMeta";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { TocSidebar } from "./TocSidebar";
 import { useFoliateView } from "./useFoliateView";
 import { useReaderKeys } from "./useReaderKeys";
 
 interface ReaderPageProps {
-  /** Absolute path of the EPUB on disk; the single source the reader opens from. */
-  bookPath: string;
+  /** Library record; `file_path` is the single source the reader opens from. */
+  record: BookRecord;
   onBack(): void;
+  /** Called once the book is rendered. */
+  onOpened(): void;
+  /** Reports whether the file could be found, so the Library shows the right status. */
+  onFileStatus(isMissing: boolean): void;
+  /** "Cari ulang file": the parent lets the user pick the new location and reopens the book. */
+  onRelocate(): void;
 }
+
+const actionButton =
+  "inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 const sideButton =
   "flex h-full w-12 shrink-0 items-center justify-center text-muted transition-colors " +
@@ -20,39 +31,60 @@ const sideButton =
 
 const percentFormat = new Intl.NumberFormat("id", { style: "percent" });
 
-export function ReaderPage({ bookPath, onBack }: ReaderPageProps) {
+export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate }: ReaderPageProps) {
   const reader = useFoliateView();
   const { book, location, status, openFile, goLeft, goRight, goTo } = reader;
+  const bookPath = record.file_path;
 
   const [readError, setReadError] = useState<string | null>(null);
+  const [fileMissing, setFileMissing] = useState(false);
   const [tocOpen, setTocOpen] = useState(true);
+
+  // Latest callbacks, without re-running the load effect when the parent re-renders.
+  const callbacks = useRef({ onOpened, onFileStatus });
+  useEffect(() => {
+    callbacks.current = { onOpened, onFileStatus };
+  });
 
   // Read the file from its path, then hand it to foliate-js.
   useEffect(() => {
     let cancelled = false;
     setReadError(null);
-    readEpubFile(bookPath)
-      .then((file) => (cancelled ? undefined : openFile(file)))
-      .catch((err: unknown) => {
+    setFileMissing(false);
+    (async () => {
+      try {
+        const file = await readEpubFile(bookPath);
+        if (cancelled) return;
+        callbacks.current.onFileStatus(false);
+        await openFile(file);
+      } catch (err) {
         if (cancelled) return;
         console.error(err);
-        setReadError(
-          `File tidak bisa dibaca: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      });
+        if (!(await fileExists(bookPath))) {
+          if (cancelled) return;
+          setFileMissing(true);
+          callbacks.current.onFileStatus(true);
+        } else {
+          setReadError(`File tidak bisa dibaca: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, [bookPath, openFile]);
+
+  useEffect(() => {
+    if (status === "ready") callbacks.current.onOpened();
+  }, [status]);
 
   useReaderKeys({ onLeft: goLeft, onRight: goRight });
 
   const ready = status === "ready";
   const errorMessage = readError ?? reader.error;
   const toc = book?.toc ?? [];
-  const fileName = fileNameOf(bookPath);
-  const title = book ? getBookTitle(book.metadata, fileName) : fileName;
-  const author = book ? formatAuthors(book.metadata?.author) : "";
+  const title = record.title || (book ? getBookTitle(book.metadata, record.title) : "");
+  const author = record.author ?? (book ? formatAuthors(book.metadata?.author) : "");
 
   return (
     <div className="flex h-full flex-col bg-app text-ink">
@@ -99,20 +131,33 @@ export function ReaderPage({ bookPath, onBack }: ReaderPageProps) {
 
           {!ready && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-app p-6 text-center">
-              {errorMessage ? (
+              {fileMissing || errorMessage ? (
                 <>
                   <p className="max-w-md text-sm text-red-600" role="alert">
-                    {errorMessage}
+                    {fileMissing
+                      ? "File tidak ditemukan. Mungkin sudah dipindah, diganti nama, atau dihapus."
+                      : errorMessage}
                   </p>
                   <p className="max-w-md text-xs break-all text-muted">{bookPath}</p>
-                  <button
-                    type="button"
-                    onClick={onBack}
-                    className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  >
-                    <IconArrowLeft width={18} height={18} />
-                    Kembali ke Library
-                  </button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {fileMissing && (
+                      <button
+                        type="button"
+                        onClick={onRelocate}
+                        className={`${actionButton} bg-accent text-white hover:brightness-95`}
+                      >
+                        Cari ulang file
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onBack}
+                      className={`${actionButton} border border-line hover:bg-panel`}
+                    >
+                      <IconArrowLeft width={18} height={18} />
+                      Kembali ke Library
+                    </button>
+                  </div>
                 </>
               ) : (
                 <p className="text-muted" role="status">

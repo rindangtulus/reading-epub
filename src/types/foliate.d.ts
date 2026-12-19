@@ -13,14 +13,26 @@ declare module "foliate-js/view.js" {
     role?: string[];
   }
 
+  /** A series or collection the book belongs to. `position` may be "2.2.1" in EPUB. */
+  export interface Collection {
+    name?: LanguageMap;
+    position?: string | number;
+  }
+
   export interface BookMetadata {
     title?: LanguageMap;
     subtitle?: LanguageMap;
     author?: string | Contributor | Array<string | Contributor>;
     language?: string | string[];
-    publisher?: string | Contributor;
+    publisher?: string | Contributor | Array<string | Contributor>;
+    published?: string;
     description?: string;
     identifier?: string;
+    /** foliate-js may give an array (EPUB 3) or a single object (Calibre metadata) for series. */
+    belongsTo?: {
+      collection?: Collection[] | null;
+      series?: Collection[] | Collection | null;
+    };
   }
 
   export interface TocItem {
@@ -45,6 +57,8 @@ declare module "foliate-js/view.js" {
     dir?: "ltr" | "rtl";
     rendition?: { layout?: "reflowable" | "pre-paginated" };
     getCover?(): Promise<Blob | null> | null;
+    /** EPUB only: the parsed package document. */
+    resources?: { opf?: Document };
   }
 
   export interface RelocateDetail {
@@ -119,6 +133,9 @@ declare module "foliate-js/view.js" {
       options?: boolean | EventListenerOptions,
     ): void;
   }
+
+  /** Parses a book file without rendering it (metadata, sections, cover). */
+  export function makeBook(file: File): Promise<Book>;
 
   export class ResponseError extends Error {}
   export class NotFoundError extends Error {}

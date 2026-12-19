@@ -1,0 +1,216 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { confirm } from "@tauri-apps/plugin-dialog";
+import { sha256Hex } from "../../lib/hash";
+import {
+  fileExists,
+  fileNameOf,
+  pickEpubFolder,
+  pickEpubPath,
+  pickEpubPaths,
+  readEpubBytes,
+} from "../../lib/openEpubFile";
+import { findBookByHash, listBooks, updateBookFile, type BookRecord } from "./booksRepo";
+import { errorMessage } from "./import/errors";
+import { importEpub, type ImportOutcome } from "./import/importEpub";
+import { findEpubFiles } from "./import/scanFolder";
+import { summarize, type ImportProgress, type ImportSummary } from "./import/summary";
+
+/** How many file-existence checks run at once when the Library loads. */
+const EXISTS_CONCURRENCY = 4;
+
+export interface LibraryApi {
+  books: BookRecord[];
+  loaded: boolean;
+  /** Ids of books whose file can't be found (moved, renamed, deleted, or access lost). */
+  missing: ReadonlySet<number>;
+  progress: ImportProgress | null;
+  summary: ImportSummary | null;
+  /** Error from the last single action (dialog, relocate, loading). */
+  notice: string | null;
+  dismissSummary(): void;
+  dismissNotice(): void;
+  importFiles(): Promise<void>;
+  importFolder(): Promise<void>;
+  /** Ctrl+O: import one file and resolve to its book (new or existing), or null. */
+  importForReading(): Promise<BookRecord | null>;
+  cancelImport(): void;
+  /** "Cari ulang file": choose the book's new location; resolves to the updated book or null. */
+  relocate(book: BookRecord): Promise<BookRecord | null>;
+  setMissing(id: number, isMissing: boolean): void;
+}
+
+export function useLibrary(): LibraryApi {
+  const [books, setBooks] = useState<BookRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [missing, setMissingSet] = useState<ReadonlySet<number>>(() => new Set());
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const importing = useRef<AbortController | null>(null);
+  const checkSeq = useRef(0);
+
+  const setMissing = useCallback((id: number, isMissing: boolean) => {
+    setMissingSet((prev) => {
+      if (prev.has(id) === isMissing) return prev;
+      const next = new Set(prev);
+      if (isMissing) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  /** Checks in the background which files are gone; results stream in per book. */
+  const checkFiles = useCallback(
+    async (rows: BookRecord[]) => {
+      const seq = ++checkSeq.current;
+      let next = 0;
+      const worker = async () => {
+        while (next < rows.length && seq === checkSeq.current) {
+          const book = rows[next++];
+          const ok = await fileExists(book.file_path);
+          if (seq === checkSeq.current) setMissing(book.id, !ok);
+        }
+      };
+      await Promise.all(Array.from({ length: EXISTS_CONCURRENCY }, worker));
+    },
+    [setMissing],
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      const rows = await listBooks();
+      setBooks(rows);
+      setLoaded(true);
+      void checkFiles(rows);
+    } catch (err) {
+      console.error(err);
+      setNotice(`Library tidak bisa dimuat: ${errorMessage(err)}`);
+      setLoaded(true);
+    }
+  }, [checkFiles]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  /** Runs one import job (one at a time) with progress, cancel and a summary. */
+  const runImport = useCallback(
+    async (
+      collect: (signal: AbortSignal) => Promise<string[]>,
+      { quiet = false }: { quiet?: boolean } = {},
+    ): Promise<ImportOutcome[]> => {
+      if (importing.current) return [];
+      const ctrl = new AbortController();
+      importing.current = ctrl;
+      setSummary(null);
+      setNotice(null);
+      setProgress({ scanning: true, done: 0, total: 0, current: null });
+      const outcomes: ImportOutcome[] = [];
+      let total = 0;
+      try {
+        const paths = await collect(ctrl.signal);
+        total = paths.length;
+        for (const path of paths) {
+          if (ctrl.signal.aborted) break;
+          setProgress({ scanning: false, done: outcomes.length, total, current: fileNameOf(path) });
+          outcomes.push(await importEpub(path));
+        }
+      } catch (err) {
+        if (!ctrl.signal.aborted) setNotice(`Impor gagal: ${errorMessage(err)}`);
+      } finally {
+        importing.current = null;
+        setProgress(null);
+      }
+      const result = summarize(outcomes, total);
+      // A single Ctrl+O import only reports problems; the book simply opens otherwise.
+      if (!quiet || result.failed.length) setSummary(result);
+      if (outcomes.some((o) => o.kind !== "failed" && o.kind !== "duplicate")) await refresh();
+      return outcomes;
+    },
+    [refresh],
+  );
+
+  const guardDialog = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await fn();
+    } catch (err) {
+      setNotice(`Dialog tidak bisa dibuka: ${errorMessage(err)}`);
+      return null;
+    }
+  }, []);
+
+  const importFiles = useCallback(async () => {
+    const paths = await guardDialog(pickEpubPaths);
+    if (paths?.length) await runImport(async () => paths);
+  }, [guardDialog, runImport]);
+
+  const importFolder = useCallback(async () => {
+    const dir = await guardDialog(pickEpubFolder);
+    if (dir) await runImport((signal) => findEpubFiles(dir, signal));
+  }, [guardDialog, runImport]);
+
+  const importForReading = useCallback(async () => {
+    if (importing.current) return null;
+    const path = await guardDialog(pickEpubPath);
+    if (!path) return null;
+    const [outcome] = await runImport(async () => [path], { quiet: true });
+    if (!outcome || outcome.kind === "failed") return null;
+    setMissing(outcome.book.id, false);
+    return outcome.book;
+  }, [guardDialog, runImport, setMissing]);
+
+  const cancelImport = useCallback(() => importing.current?.abort(), []);
+
+  const relocate = useCallback(
+    async (book: BookRecord): Promise<BookRecord | null> => {
+      setNotice(null);
+      const path = await guardDialog(pickEpubPath);
+      if (!path) return null;
+      try {
+        const bytes = await readEpubBytes(path);
+        const hash = await sha256Hex(bytes);
+        if (hash !== book.file_hash) {
+          const other = await findBookByHash(hash);
+          if (other && other.id !== book.id) {
+            setNotice(`File ${fileNameOf(path)} sudah ada di Library sebagai “${other.title}”.`);
+            return null;
+          }
+          const ok = await confirm(
+            `Isi file “${fileNameOf(path)}” berbeda dari buku “${book.title}” yang dulu diimpor ` +
+              "(mungkin edisi atau versi lain). Posisi baca, highlight, dan Vocab yang tersimpan " +
+              "bisa meleset.\n\nTetap pakai file ini?",
+            { title: "Isi file berbeda", kind: "warning", okLabel: "Tetap pakai", cancelLabel: "Batal" },
+          );
+          if (!ok) return null;
+        }
+        await updateBookFile(book.id, { path, hash, size: bytes.byteLength });
+        const updated: BookRecord = { ...book, file_path: path, file_hash: hash, file_size: bytes.byteLength };
+        setBooks((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
+        setMissing(book.id, false);
+        return updated;
+      } catch (err) {
+        console.error(err);
+        setNotice(`Lokasi file tidak bisa diperbarui: ${errorMessage(err)}`);
+        return null;
+      }
+    },
+    [guardDialog, setMissing],
+  );
+
+  return {
+    books,
+    loaded,
+    missing,
+    progress,
+    summary,
+    notice,
+    dismissSummary: () => setSummary(null),
+    dismissNotice: () => setNotice(null),
+    importFiles,
+    importFolder,
+    importForReading,
+    cancelImport,
+    relocate,
+    setMissing,
+  };
+}

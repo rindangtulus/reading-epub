@@ -1,0 +1,93 @@
+import { getDb } from "../../lib/db";
+import type { BookFields } from "./import/bookFields";
+
+/** One row of the `books` table (src-tauri/migrations/0001_init.sql). */
+export interface BookRecord extends BookFields {
+  id: number;
+  file_path: string;
+  file_hash: string;
+  file_size: number;
+  cover_file: string | null;
+  spine_color: string;
+  spine_text_color: string;
+  shelf_order: number;
+  progress: number;
+  last_cfi: string | null;
+  added_at: string;
+  last_opened_at: string | null;
+}
+
+export type NewBook = Omit<
+  BookRecord,
+  "id" | "shelf_order" | "progress" | "last_cfi" | "added_at" | "last_opened_at"
+>;
+
+const COLUMNS = [
+  "file_path",
+  "file_hash",
+  "file_size",
+  "title",
+  "author",
+  "description",
+  "publisher",
+  "language",
+  "published_date",
+  "series",
+  "series_index",
+  "cover_file",
+  "spine_color",
+  "spine_text_color",
+  "length_estimate",
+] as const satisfies ReadonlyArray<keyof NewBook>;
+
+export async function listBooks(): Promise<BookRecord[]> {
+  const db = await getDb();
+  return db.select<BookRecord[]>("SELECT * FROM books ORDER BY title COLLATE NOCASE");
+}
+
+export async function getBook(id: number): Promise<BookRecord | null> {
+  const db = await getDb();
+  const rows = await db.select<BookRecord[]>("SELECT * FROM books WHERE id = $1", [id]);
+  return rows[0] ?? null;
+}
+
+export async function findBookByHash(hash: string): Promise<BookRecord | null> {
+  const db = await getDb();
+  const rows = await db.select<BookRecord[]>("SELECT * FROM books WHERE file_hash = $1", [hash]);
+  return rows[0] ?? null;
+}
+
+/** Inserts a book at the end of the shelf and returns its new row. */
+export async function insertBook(book: NewBook): Promise<BookRecord> {
+  const db = await getDb();
+  const placeholders = COLUMNS.map((_, i) => `$${i + 1}`).join(", ");
+  const result = await db.execute(
+    `INSERT INTO books (${COLUMNS.join(", ")}, shelf_order)
+     VALUES (${placeholders}, (SELECT COALESCE(MAX(shelf_order), 0) + 1 FROM books))`,
+    COLUMNS.map((c) => book[c]),
+  );
+  const id = result.lastInsertId;
+  const row = id != null ? await getBook(id) : await findBookByHash(book.file_hash);
+  if (!row) throw new Error("Buku tidak tersimpan.");
+  return row;
+}
+
+/** Points a book at a new file location (after the original was moved or renamed). */
+export async function updateBookFile(
+  id: number,
+  file: { path: string; hash: string; size: number },
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE books SET file_path = $1, file_hash = $2, file_size = $3 WHERE id = $4",
+    [file.path, file.hash, file.size, id],
+  );
+}
+
+export async function markBookOpened(id: number): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE books SET last_opened_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = $1",
+    [id],
+  );
+}

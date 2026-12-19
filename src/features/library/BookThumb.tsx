@@ -1,0 +1,49 @@
+import { useEffect, useState } from "react";
+import { coverUrl } from "../../lib/covers";
+import type { BookRecord } from "./booksRepo";
+
+interface BookThumbProps {
+  book: Pick<BookRecord, "title" | "cover_file" | "spine_color" | "spine_text_color">;
+  /** Width in px; height follows the 2:3 cover ratio. */
+  width?: number;
+}
+
+/** Cover thumbnail, or a box in the book's spine color with its initial when there's no cover. */
+export function BookThumb({ book, width = 40 }: BookThumbProps) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSrc(null);
+    if (book.cover_file) {
+      coverUrl(book.cover_file)
+        .then((url) => !cancelled && setSrc(url))
+        .catch((err: unknown) => console.warn("Cover not loaded", err));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [book.cover_file]);
+
+  const style = { width, height: Math.round(width * 1.5) };
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        className="shrink-0 rounded-sm object-cover shadow-sm"
+        style={style}
+      />
+    );
+  }
+  return (
+    <div
+      aria-hidden
+      className="flex shrink-0 items-center justify-center rounded-sm text-sm font-semibold shadow-sm"
+      style={{ ...style, background: book.spine_color, color: book.spine_text_color }}
+    >
+      {book.title.trim().charAt(0).toUpperCase()}
+    </div>
+  );
+}

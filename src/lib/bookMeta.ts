@@ -8,16 +8,24 @@ export function formatLanguageMap(value: LanguageMap | undefined | null): string
   return first ? (value[first] ?? "") : "";
 }
 
-function formatContributor(c: string | Contributor): string {
-  return typeof c === "string" ? c : formatLanguageMap(c.name);
+function formatContributor(c: string | Contributor | null | undefined): string {
+  if (!c) return "";
+  return (typeof c === "string" ? c : formatLanguageMap(c.name)).trim();
 }
 
 const listFormat = new Intl.ListFormat("id", { style: "long", type: "conjunction" });
 
+/** "A", "A dan B", "A, B, dan C" from one or more contributors (authors, publishers). */
+export function formatContributors(
+  value: string | Contributor | Array<string | Contributor> | null | undefined,
+): string {
+  if (!value) return "";
+  const list = Array.isArray(value) ? value : [value];
+  return listFormat.format([...new Set(list.map(formatContributor).filter(Boolean))]);
+}
+
 export function formatAuthors(author: BookMetadata["author"]): string {
-  if (!author) return "";
-  const list = Array.isArray(author) ? author : [author];
-  return listFormat.format(list.map(formatContributor).filter(Boolean));
+  return formatContributors(author);
 }
 
 export function getBookTitle(metadata: BookMetadata | undefined, fallback: string): string {
