@@ -4227,8 +4227,6 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-persisted-scope"
 version = "2.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73f4e25c64d2efd2ad67b43703ec73442c1fe2f297f4612ef3867bce6d6afd41"
 dependencies = [
  "aho-corasick",
  "bincode",

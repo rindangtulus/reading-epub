@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
+/** Dev server port: 1420 normally; `npm run tauri:test` uses another so both can run at once. */
+const port = Number(process.env.READING_EPUB_DEV_PORT) || 1420;
 
 /**
  * Tauri only injects its CSP when it serves the built assets; during `tauri dev` on desktop the
@@ -24,7 +26,7 @@ function devContentSecurityPolicy(): string {
   const csp = { ...conf.app.security.csp };
   const preamble = react.preambleCode.replace("__BASE__", "/");
   const preambleHash = createHash("sha256").update(preamble).digest("base64");
-  const hmrSocket = host ? `ws://${host}:1421` : "ws://localhost:1420";
+  const hmrSocket = host ? `ws://${host}:${port + 1}` : `ws://localhost:${port}`;
   csp["script-src"] = `${csp["script-src"]} 'sha256-${preambleHash}'`;
   csp["connect-src"] = `${csp["connect-src"]} ${hmrSocket}`;
   return Object.entries(csp)
@@ -72,14 +74,14 @@ export default defineConfig(() => ({
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     headers: { "Content-Security-Policy": devContentSecurityPolicy() },
-    port: 1420,
+    port,
     strictPort: true,
     host: host || false,
     hmr: host
       ? {
           protocol: "ws",
           host,
-          port: 1421,
+          port: port + 1,
         }
       : undefined,
     watch: {

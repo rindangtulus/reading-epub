@@ -1,18 +1,28 @@
+mod profile;
+
 use std::path::PathBuf;
 
+use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{Manager, State};
+use tauri::{Manager, State, WebviewWindowBuilder};
 use tauri_plugin_sql::{Migration, MigrationKind};
+
+use profile::Profile;
 
 /// File name of the SQLite database inside the app data directory.
 const DB_FILE_NAME: &str = "library.db";
 /// Upper bound for one cover thumbnail written by `save_cover`.
 const MAX_COVER_BYTES: usize = 5 * 1024 * 1024;
 
-/// Locations owned by the app, resolved once at startup.
+/// Locations owned by the app for the active data profile, resolved once at startup.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct AppPaths {
+    /// Connection string for `Database.load`, exactly as the migrations are registered.
     db_url: String,
     covers_dir: PathBuf,
+    /// `None` for the user's normal data; e.g. `"test"` for automated tests.
+    profile: Option<String>,
 }
 
 fn migrations() -> Vec<Migration> {
@@ -24,11 +34,9 @@ fn migrations() -> Vec<Migration> {
     }]
 }
 
-/// The exact connection string the frontend must pass to `Database.load`, so it matches the
-/// URL the migrations are registered under.
 #[tauri::command]
-fn get_db_url(paths: State<'_, AppPaths>) -> String {
-    paths.db_url.clone()
+fn get_app_paths(paths: State<'_, AppPaths>) -> &AppPaths {
+    paths.inner()
 }
 
 #[derive(Debug, PartialEq)]
@@ -57,7 +65,7 @@ fn has_magic(format: &CoverFormat, bytes: &[u8]) -> bool {
     }
 }
 
-/// Writes a cover thumbnail into `<app data>/covers`. This is the app's only write path for
+/// Writes a cover thumbnail into the profile's `covers` folder. This is the app's only write path for
 /// image files: the frontend has no fs write permission, so dialog-granted EPUB paths can never
 /// be written to. Body: raw image bytes. Header `x-cover-name`: `<sha256>.webp|.jpg`.
 #[tauri::command]
@@ -83,16 +91,26 @@ fn save_cover(request: Request<'_>, paths: State<'_, AppPaths>) -> Result<String
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let profile = profile::from_env().unwrap_or_else(|message| {
+        eprintln!("{message}");
+        std::process::exit(2);
+    });
+    let profile_subdir = profile.as_ref().map(Profile::subdir);
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        // Remembers the fs scope granted through the import dialogs across restarts.
+        // Remembers the fs scope granted through the import dialogs across restarts, per data
+        // profile (local fork, see plugins/tauri-plugin-persisted-scope/FORK.md).
         // Must be registered after the fs plugin.
-        .plugin(tauri_plugin_persisted_scope::init())
+        .plugin(tauri_plugin_persisted_scope::init_in_subdir(profile_subdir.clone()))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
-        .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
+        .setup(move |app| {
+            let mut data_dir = app.path().app_data_dir()?;
+            if let Some(sub) = &profile_subdir {
+                data_dir = data_dir.join(sub);
+            }
             let covers_dir = data_dir.join("covers");
             std::fs::create_dir_all(&covers_dir)?;
 
@@ -104,12 +122,41 @@ pub fn run() {
                     .add_migrations(&db_url, migrations())
                     .build(),
             )?;
-            app.manage(AppPaths { db_url, covers_dir });
+
+            create_main_window(app, profile.as_ref())?;
+            app.manage(AppPaths {
+                db_url,
+                covers_dir,
+                profile: profile.as_ref().map(|p| p.name().to_owned()),
+            });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_db_url, save_cover])
+        .invoke_handler(tauri::generate_handler![get_app_paths, save_cover])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// The main window comes from tauri.conf.json (`create: false`) and is built here, so a
+/// non-default profile gets its own WebView data folder (and can run next to the user's
+/// instance) plus a "[profile]" suffix in the title.
+fn create_main_window(app: &tauri::App, profile: Option<&Profile>) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .cloned()
+        .expect("tauri.conf.json defines the main window");
+    let mut builder = WebviewWindowBuilder::from_config(app.handle(), &config)?;
+    if let Some(profile) = profile {
+        let webview_dir = app.path().app_local_data_dir()?.join(profile.subdir()).join("webview");
+        builder = builder
+            .title(format!("{} [{}]", config.title, profile.name()))
+            .data_directory(webview_dir);
+    }
+    builder.build()?;
+    Ok(())
 }
 
 #[cfg(test)]

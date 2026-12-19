@@ -31,6 +31,22 @@ npm test              # unit test (Vitest)
 
 EPUB untuk pengujian lokal taruh di `test-books/` (di-ignore git, begitu juga semua `*.epub`).
 
+### Profil data untuk pengujian
+
+```sh
+npm run tauri:test    # app dengan profil "test": Library kosong yang terpisah
+```
+
+Env var `READING_EPUB_PROFILE=<nama>` (huruf kecil, angka, `-`) membuat app menyimpan DB, cover,
+dan scope file di `<app data>/profiles/<nama>/`, dan data WebView di
+`<app local data>/profiles/<nama>/webview/`. Judul jendela diberi akhiran `[nama]`. Tanpa env var,
+app memakai data utama seperti biasa. `npm run tauri:test` juga memakai port dev 1430 dan folder
+build `src-tauri/target/test-profile`, jadi bisa berjalan bersamaan dengan `npm run tauri dev`.
+Hapus folder `profiles/test` untuk mengulang dari Library kosong.
+
+Scope file disimpan per profil lewat fork kecil `tauri-plugin-persisted-scope` di
+`src-tauri/plugins/` (alasan dan cara update: `FORK.md` di folder itu).
+
 ## Struktur
 
 ```
@@ -47,6 +63,7 @@ src/
   assets/fonts/        font OFL yang di-bundle
   vendor/foliate-js/   salinan foliate-js (tidak diubah, kecuali pdf.js dihapus)
 src-tauri/             sisi Rust, konfigurasi, CSP, capabilities
+  plugins/             fork tauri-plugin-persisted-scope (scope per profil data)
   migrations/          skema SQLite (dijalankan otomatis saat app dibuka)
 ```
 
@@ -66,10 +83,10 @@ src-tauri/             sisi Rust, konfigurasi, CSP, capabilities
 - Tanpa CDN, Google Fonts, atau analytics; semua font di-bundle lokal.
 - File EPUB hanya dibaca, tidak pernah diubah atau dipindah. Aplikasi hanya menyimpan path-nya.
   Izin baca hanya untuk file/folder yang dipilih lewat dialog impor (folder: termasuk subfolder)
-  dan diingat antar sesi oleh `tauri-plugin-persisted-scope`.
+  dan diingat antar sesi (per profil data) oleh `tauri-plugin-persisted-scope`.
 - Frontend tidak punya izin tulis fs sama sekali. Database ada di app data dir (lewat
   tauri-plugin-sql), dan thumbnail cover ditulis oleh command Rust `save_cover` yang hanya
-  menerima `<sha256>.webp|.jpg` ke folder `covers/` di app data dir.
+  menerima `<sha256>.webp|.jpg` ke folder `covers/` milik profil aktif.
 
 ## Lisensi
 

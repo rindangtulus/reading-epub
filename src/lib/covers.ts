@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
-import { appDataDir, join } from "@tauri-apps/api/path";
+import { join } from "@tauri-apps/api/path";
 import { readFile } from "@tauri-apps/plugin-fs";
+import { getAppPaths } from "./appPaths";
 
 /**
- * Cover thumbnails live in <app data>/covers as `<sha256 of the EPUB>.webp` (or `.jpg`). They are
+ * Cover thumbnails live in the profile's covers folder (<app data>/covers by default) as `<sha256 of the EPUB>.webp` (or `.jpg`). They are
  * written by the Rust `save_cover` command (the frontend has no fs write permission) and read
  * back with fs:allow-read-file, which is scoped to that folder for app files.
  */
@@ -25,7 +26,7 @@ export function coverUrl(coverFile: string): Promise<string> {
   let url = urlCache.get(coverFile);
   if (!url) {
     url = (async () => {
-      const path = await join(await appDataDir(), "covers", coverFile);
+      const path = await join((await getAppPaths()).coversDir, coverFile);
       const bytes = await readFile(path);
       const type = coverFile.endsWith(".jpg") ? "image/jpeg" : "image/webp";
       return URL.createObjectURL(new Blob([bytes], { type }));
