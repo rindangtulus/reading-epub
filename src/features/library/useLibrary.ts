@@ -18,6 +18,7 @@ import {
   markBookOpened,
   updateBookFile,
   type BookSummary,
+  type SavedPosition,
 } from "./booksRepo";
 import { errorMessage } from "./import/errors";
 import { importEpub, type ImportOutcome } from "./import/importEpub";
@@ -48,6 +49,8 @@ export interface LibraryApi {
   setMissing(id: number, isMissing: boolean): void;
   /** Records that the book was opened now (for "Terakhir dibaca"). */
   markOpened(id: number): void;
+  /** Mirrors a reading position the Reader just saved, so the List shows it at once. */
+  updatePosition(id: number, position: SavedPosition): void;
   /**
    * "Hapus dari Library": asks first, then removes the row and its cover thumbnail. The EPUB
    * file itself is never touched. Resolves to true when the book was removed.
@@ -223,6 +226,21 @@ export function useLibrary(): LibraryApi {
       .catch((err: unknown) => console.error("last_opened_at not saved", err));
   }, []);
 
+  const updatePosition = useCallback((id: number, position: SavedPosition) => {
+    setBooks((prev) =>
+      prev.map((b) =>
+        b.id === id
+          ? {
+              ...b,
+              last_cfi: position.cfi,
+              progress: position.progress,
+              finished_at: position.finishedAt ?? b.finished_at,
+            }
+          : b,
+      ),
+    );
+  }, []);
+
   const removeBook = useCallback(
     async (book: BookSummary) => {
       setNotice(null);
@@ -272,6 +290,7 @@ export function useLibrary(): LibraryApi {
     relocate,
     setMissing,
     markOpened,
+    updatePosition,
     removeBook,
     revealFile,
   };

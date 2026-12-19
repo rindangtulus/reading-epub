@@ -10,17 +10,23 @@ import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 
 export default function App() {
   const [page, setPage] = useState<AppPage>("library");
-  /** The book open in the Reader, or null when the Reader is closed. */
-  const [readerBook, setReaderBook] = useState<BookSummary | null>(null);
+  /** The book open in the Reader (null when closed); `fromStart` ignores the saved position. */
+  const [reading, setReading] = useState<{ book: BookSummary; fromStart: boolean } | null>(null);
+  const readerBook = reading?.book ?? null;
   const library = useLibrary();
-  const { importForReading, relocate, setMissing, markOpened } = library;
+  const { importForReading, relocate, setMissing, markOpened, updatePosition } = library;
+  const openBook = useCallback(
+    (book: BookSummary, options?: { fromStart?: boolean }) =>
+      setReading({ book, fromStart: options?.fromStart ?? false }),
+    [],
+  );
 
   // Ctrl/Cmd+O: import one file into the Library, then open it.
   const importAndRead = useCallback(async () => {
     const book = await importForReading();
-    if (book) setReaderBook(book);
+    if (book) openBook(book);
     else setPage("library"); // show the import error, if any
-  }, [importForReading]);
+  }, [importForReading, openBook]);
 
   useGlobalShortcuts({ onImport: () => void importAndRead() });
 
@@ -33,7 +39,7 @@ export default function App() {
         <AppNav current={page} onNavigate={setPage} />
         <main className="min-w-0 flex-1">
           {page === "library" && (
-            <LibraryPage library={library} onOpenBook={setReaderBook} covered={readerOpen} />
+            <LibraryPage library={library} onOpenBook={openBook} covered={readerOpen} />
           )}
           {page === "vocab" && <VocabPage />}
           {page === "settings" && <SettingsPage />}
@@ -45,15 +51,17 @@ export default function App() {
           <ReaderPage
             key={`${readerBook.id}:${readerBook.file_path}`}
             record={readerBook}
+            fromStart={reading?.fromStart ?? false}
             onBack={() => {
-              setReaderBook(null);
+              setReading(null);
               setPage("library");
             }}
+            onPositionSaved={(position) => updatePosition(readerBook.id, position)}
             onOpened={() => markOpened(readerBook.id)}
             onFileStatus={(isMissing) => setMissing(readerBook.id, isMissing)}
             onRelocate={() => {
               void relocate(readerBook).then((updated) => {
-                if (updated) setReaderBook(updated);
+                if (updated) openBook(updated);
               });
             }}
           />

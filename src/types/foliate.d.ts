@@ -83,8 +83,17 @@ declare module "foliate-js/view.js" {
   }
 
   /** The paginator (`<foliate-paginator>`) or fixed-layout (`<foliate-fxl>`) renderer. */
+  /** Where to go inside a section; `anchor` returns a Range/Element or a fraction (0 = start). */
+  export interface ResolvedTarget {
+    index: number;
+    anchor?: (doc: Document) => Range | Element | number | null | undefined;
+  }
+
   export interface Renderer extends HTMLElement {
     setStyles?(styles: string | [string, string]): void;
+    goTo(target: ResolvedTarget): Promise<void>;
+    /** Paginator only: on the last page of the last linear section. */
+    readonly atEnd?: boolean;
     next(distance?: number): Promise<void>;
     prev(distance?: number): Promise<void>;
   }
@@ -111,6 +120,9 @@ declare module "foliate-js/view.js" {
     prev(distance?: number): Promise<void>;
     next(distance?: number): Promise<void>;
     getSectionFractions(): number[];
+    /** Maps a CFI to its section and an anchor in it; throws on a malformed CFI. */
+    resolveCFI(cfi: string): ResolvedTarget;
+    history: { pushState(target: unknown): void };
 
     addEventListener<K extends keyof ViewEventMap>(
       type: K,

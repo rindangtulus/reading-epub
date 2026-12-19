@@ -15,11 +15,13 @@ export interface BookRecord extends BookFields {
   last_cfi: string | null;
   added_at: string;
   last_opened_at: string | null;
+  /** Last time the book was read to its end, ISO 8601; null if never. */
+  finished_at: string | null;
 }
 
 export type NewBook = Omit<
   BookRecord,
-  "id" | "shelf_order" | "progress" | "last_cfi" | "added_at" | "last_opened_at"
+  "id" | "shelf_order" | "progress" | "last_cfi" | "added_at" | "last_opened_at" | "finished_at"
 >;
 
 const COLUMNS = [
@@ -45,7 +47,7 @@ export type BookSummary = Omit<BookRecord, "description">;
 
 const SUMMARY_COLUMNS = `id, file_path, file_hash, file_size, title, author, publisher, language,
   published_date, series, series_index, cover_file, spine_color, spine_text_color,
-  length_estimate, shelf_order, progress, last_cfi, added_at, last_opened_at`;
+  length_estimate, shelf_order, progress, last_cfi, added_at, last_opened_at, finished_at`;
 
 /** All books, unsorted (the views sort in memory). */
 export async function listBooks(): Promise<BookSummary[]> {
@@ -98,6 +100,23 @@ export async function markBookOpened(id: number): Promise<string> {
   const db = await getDb();
   await db.execute("UPDATE books SET last_opened_at = $1 WHERE id = $2", [now, id]);
   return now;
+}
+
+export interface SavedPosition {
+  cfi: string;
+  /** 0–1; 1 once the book is finished. */
+  progress: number;
+  /** ISO time when this position finished the book, else null (finished_at is kept). */
+  finishedAt: string | null;
+}
+
+/** Stores the reading position; finished_at changes only when this position finishes the book. */
+export async function saveReadingPosition(id: number, position: SavedPosition): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE books SET last_cfi = $1, progress = $2, finished_at = COALESCE($3, finished_at) WHERE id = $4",
+    [position.cfi, position.progress, position.finishedAt, id],
+  );
 }
 
 /** Removes the book's row. The EPUB file itself is never touched. */

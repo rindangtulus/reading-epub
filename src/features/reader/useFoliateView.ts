@@ -5,10 +5,21 @@ import {
   UnsupportedTypeError,
   type Book,
   type RelocateDetail,
+  type ResolvedTarget,
   type View,
 } from "foliate-js/view.js";
 
 export type ReaderStatus = "idle" | "loading" | "ready" | "error";
+
+/** A relocate event plus whether the renderer is on the book's last page. */
+export type ReaderLocation = RelocateDetail & { atEnd?: boolean };
+
+/**
+ * Where an opened book was shown: at the saved position, at the start of the saved chapter
+ * (the position inside it no longer exists, e.g. another edition of the file), or at the start
+ * of the book (no position, or its chapter is gone).
+ */
+export type OpenedAt = "position" | "chapter" | "start";
 
 export interface FoliateViewApi {
   /** Attach to the element that will host <foliate-view>. */
@@ -16,8 +27,9 @@ export interface FoliateViewApi {
   status: ReaderStatus;
   error: string | null;
   book: Book | null;
-  location: RelocateDetail | null;
-  openFile(file: File): Promise<void>;
+  location: ReaderLocation | null;
+  /** Opens the book at `cfi` (falling back safely, see OpenedAt), or at its start when null. */
+  openFile(file: File, cfi?: string | null): Promise<OpenedAt | null>;
   goLeft(): void;
   goRight(): void;
   goTo(href: string): void;
@@ -51,6 +63,47 @@ function forwardKeys(doc: Document) {
   });
 }
 
+/**
+ * Shows the saved position. foliate-js's own init() would fail to open the book when the CFI's
+ * path doesn't exist in the section (it throws while rendering), so resolve it here and turn
+ * any failure into "start of that chapter" or "start of the book".
+ */
+async function showSavedPosition(view: View, cfi: string | null | undefined): Promise<OpenedAt> {
+  const renderer = view.renderer;
+  const sectionCount = view.book?.sections.length ?? 0;
+  let target: ResolvedTarget | null = null;
+  if (cfi && renderer && /^epubcfi\(.+\)$/.test(cfi)) {
+    try {
+      target = view.resolveCFI(cfi);
+    } catch {
+      target = null; // malformed CFI
+    }
+  }
+  if (target && renderer && Number.isInteger(target.index) && target.index >= 0 && target.index < sectionCount) {
+    let anchorFound = true;
+    const { index, anchor } = target;
+    const safeAnchor = (doc: Document) => {
+      try {
+        const found = anchor?.(doc);
+        if (found) return found;
+      } catch {
+        // the path doesn't exist in this document
+      }
+      anchorFound = false;
+      return 0; // start of the section
+    };
+    try {
+      await renderer.goTo({ index, anchor: safeAnchor });
+      view.history.pushState(cfi);
+      return anchorFound ? "position" : "chapter";
+    } catch (err) {
+      console.warn("Saved position not shown, opening at the start", err);
+    }
+  }
+  await view.init({ showTextStart: false });
+  return "start";
+}
+
 /** Owns one <foliate-view> element: opening books, navigation and location state. */
 export function useFoliateView(): FoliateViewApi {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -60,7 +113,7 @@ export function useFoliateView(): FoliateViewApi {
   const [status, setStatus] = useState<ReaderStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [book, setBook] = useState<Book | null>(null);
-  const [location, setLocation] = useState<RelocateDetail | null>(null);
+  const [location, setLocation] = useState<ReaderLocation | null>(null);
 
   const destroyView = useCallback(() => {
     const view = viewRef.current;
@@ -77,9 +130,9 @@ export function useFoliateView(): FoliateViewApi {
   useLayoutEffect(() => destroyView, [destroyView]);
 
   const openFile = useCallback(
-    async (file: File) => {
+    async (file: File, cfi?: string | null): Promise<OpenedAt | null> => {
       const container = containerRef.current;
-      if (!container) return;
+      if (!container) return null;
       const seq = ++openSeq.current;
 
       // A fresh element per book keeps foliate-js state (history, overlays) from leaking.
@@ -92,7 +145,7 @@ export function useFoliateView(): FoliateViewApi {
       const view = document.createElement("foliate-view");
       view.className = "block h-full w-full";
       view.addEventListener("relocate", (e) => {
-        if (viewRef.current === view) setLocation(e.detail);
+        if (viewRef.current === view) setLocation({ ...e.detail, atEnd: view.renderer?.atEnd });
       });
       view.addEventListener("load", (e) => forwardKeys(e.detail.doc));
       // Offline app: never open links that point outside the book.
@@ -102,21 +155,23 @@ export function useFoliateView(): FoliateViewApi {
 
       try {
         await view.open(file);
-        if (seq !== openSeq.current) return;
+        if (seq !== openSeq.current) return null;
         // Defaults until the Reading Settings panel exists: single page, paginated.
         view.renderer?.setAttribute("flow", "paginated");
         view.renderer?.setAttribute("max-column-count", "1");
         setBook(view.book ?? null);
-        await view.init({ showTextStart: false });
-        if (seq !== openSeq.current) return;
+        const openedAt = await showSavedPosition(view, cfi);
+        if (seq !== openSeq.current) return null;
         setStatus("ready");
+        return openedAt;
       } catch (err) {
-        if (seq !== openSeq.current) return;
+        if (seq !== openSeq.current) return null;
         console.error(err);
         destroyView();
         setBook(null);
         setStatus("error");
         setError(describeError(err));
+        return null;
       }
     },
     [destroyView],

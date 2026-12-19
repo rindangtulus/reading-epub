@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import type { BookSummary } from "../library/booksRepo";
+import { saveReadingPosition, type BookSummary, type SavedPosition } from "../library/booksRepo";
+import { formatProgress } from "../library/listing";
+import { beforeAppClose } from "../../lib/closeGuard";
 import { IconArrowLeft, IconChevronLeft, IconChevronRight } from "../../lib/icons";
 import { fileExists, readEpubFile } from "../../lib/openEpubFile";
 import { formatAuthors, getBookTitle } from "../../lib/bookMeta";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { TocSidebar } from "./TocSidebar";
+import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
 import { useFoliateView } from "./useFoliateView";
 import { useReaderKeys } from "./useReaderKeys";
 
 interface ReaderPageProps {
   /** Library record; `file_path` is the single source the reader opens from. */
   record: BookSummary;
+  /** "Mulai dari awal" / "Baca lagi": open at the start; the saved position is replaced. */
+  fromStart: boolean;
   onBack(): void;
+  /** A position was written to the database (debounced while reading, flushed on close). */
+  onPositionSaved(position: SavedPosition): void;
   /** Called once the book is rendered. */
   onOpened(): void;
   /** Reports whether the file could be found, so the Library shows the right status. */
@@ -29,9 +36,15 @@ const sideButton =
   "hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent " +
   "disabled:pointer-events-none disabled:opacity-0";
 
-const percentFormat = new Intl.NumberFormat("id", { style: "percent" });
-
-export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate }: ReaderPageProps) {
+export function ReaderPage({
+  record,
+  fromStart,
+  onBack,
+  onPositionSaved,
+  onOpened,
+  onFileStatus,
+  onRelocate,
+}: ReaderPageProps) {
   const reader = useFoliateView();
   const { book, location, status, openFile, goLeft, goRight, goTo } = reader;
   const bookPath = record.file_path;
@@ -41,10 +54,40 @@ export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate 
   const [tocOpen, setTocOpen] = useState(true);
 
   // Latest callbacks, without re-running the load effect when the parent re-renders.
-  const callbacks = useRef({ onOpened, onFileStatus });
+  const callbacks = useRef({ onOpened, onFileStatus, onPositionSaved });
   useEffect(() => {
-    callbacks.current = { onOpened, onFileStatus };
+    callbacks.current = { onOpened, onFileStatus, onPositionSaved };
   });
+
+  // Where to open, as it was when the Reader opened (later saves don't move the book).
+  const startCfi = useRef(fromStart ? null : record.last_cfi);
+
+  // Saves the reading position: debounced while reading, flushed when the Reader closes
+  // (back to the Library, another book via Ctrl+O, unmount) and before the app closes.
+  const saverRef = useRef<PositionSaver | null>(null);
+  const bookId = record.id;
+  const initiallyFinished = useRef(record.progress >= 1);
+  useEffect(() => {
+    // finished_at marks the moment the end is reached, not every later visit to the last page.
+    let atEndSaved = initiallyFinished.current;
+    const saver = createPositionSaver(async (position) => {
+      const saved: SavedPosition = {
+        cfi: position.cfi,
+        progress: position.progress,
+        finishedAt: position.finished && !atEndSaved ? new Date().toISOString() : null,
+      };
+      await saveReadingPosition(bookId, saved);
+      atEndSaved = position.finished;
+      callbacks.current.onPositionSaved(saved);
+    });
+    saverRef.current = saver;
+    const unregister = beforeAppClose(saver.flush);
+    return () => {
+      unregister();
+      saverRef.current = null;
+      void saver.flush();
+    };
+  }, [bookId]);
 
   // Read the file from its path, then hand it to foliate-js.
   useEffect(() => {
@@ -56,7 +99,10 @@ export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate 
         const file = await readEpubFile(bookPath);
         if (cancelled) return;
         callbacks.current.onFileStatus(false);
-        await openFile(file);
+        const openedAt = await openFile(file, startCfi.current);
+        if (startCfi.current && openedAt && openedAt !== "position") {
+          console.info(`Saved position not found in this file; opened at the ${openedAt}.`);
+        }
       } catch (err) {
         if (cancelled) return;
         console.error(err);
@@ -77,6 +123,14 @@ export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate 
   useEffect(() => {
     if (status === "ready") callbacks.current.onOpened();
   }, [status]);
+
+  // Every page turn (relocate event) queues its position; the saver writes the latest one.
+  useEffect(() => {
+    if (status !== "ready" || !location) return;
+    const next = positionFromRelocate(location, location.atEnd);
+    if (next) saverRef.current?.push(next);
+  }, [status, location]);
+  const position = location ? positionFromRelocate(location, location.atEnd) : null;
 
   useReaderKeys({ onLeft: goLeft, onRight: goRight });
 
@@ -171,8 +225,8 @@ export function ReaderPage({ record, onBack, onOpened, onFileStatus, onRelocate 
 
       <footer className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line px-4 text-caption text-muted">
         <span className="min-w-0 truncate">{ready ? (location?.tocItem?.label ?? "") : ""}</span>
-        <span className="shrink-0 tabular-nums">
-          {ready && location ? percentFormat.format(location.fraction) : ""}
+        <span className="shrink-0 tabular-nums" title="Progres buku">
+          {ready && position ? formatProgress(position.progress) : ""}
         </span>
       </footer>
     </div>
