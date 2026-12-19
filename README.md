@@ -26,7 +26,10 @@ npm install
 npm run tauri dev     # mode pengembangan
 npm run tauri build   # build installer
 npm run build         # cek TypeScript + build frontend saja
+npm test              # unit test (Vitest)
 ```
+
+EPUB untuk pengujian lokal taruh di `test-books/` (di-ignore git, begitu juga semua `*.epub`).
 
 ## Struktur
 
@@ -34,16 +37,17 @@ npm run build         # cek TypeScript + build frontend saja
 src/
   App.tsx, AppNav.tsx  shell aplikasi: sidebar Library / Vocab / Pengaturan, Reader layar penuh
   features/
-    library/           halaman Library
+    library/           Library: impor file/folder, metadata, cover, daftar buku
     reader/            Reader: <foliate-view>, toolbar, daftar isi
     settings/          halaman Pengaturan
     highlights/        highlight & catatan
     vocab/             simpan kata & cari arti
-  lib/                 utilitas umum: buka file, DB, ikon, shortcut global
+  lib/                 utilitas umum: buka file, DB, cover, warna, ikon, shortcut global
   types/               deklarasi tipe untuk foliate-js
   assets/fonts/        font OFL yang di-bundle
   vendor/foliate-js/   salinan foliate-js (tidak diubah, kecuali pdf.js dihapus)
 src-tauri/             sisi Rust, konfigurasi, CSP, capabilities
+  migrations/          skema SQLite (dijalankan otomatis saat app dibuka)
 ```
 
 ## Privasi & jaringan
@@ -60,8 +64,12 @@ src-tauri/             sisi Rust, konfigurasi, CSP, capabilities
   menampilkan file di file manager.
 - Link eksternal di dalam buku tidak dibuka.
 - Tanpa CDN, Google Fonts, atau analytics; semua font di-bundle lokal.
-- File EPUB hanya dibaca (izin `fs:allow-read-file` untuk file yang dipilih lewat dialog), tidak
-  pernah diubah atau dipindah. Aplikasi hanya menyimpan path-nya.
+- File EPUB hanya dibaca, tidak pernah diubah atau dipindah. Aplikasi hanya menyimpan path-nya.
+  Izin baca hanya untuk file/folder yang dipilih lewat dialog impor (folder: termasuk subfolder)
+  dan diingat antar sesi oleh `tauri-plugin-persisted-scope`.
+- Frontend tidak punya izin tulis fs sama sekali. Database ada di app data dir (lewat
+  tauri-plugin-sql), dan thumbnail cover ditulis oleh command Rust `save_cover` yang hanya
+  menerima `<sha256>.webp|.jpg` ke folder `covers/` di app data dir.
 
 ## Lisensi
 

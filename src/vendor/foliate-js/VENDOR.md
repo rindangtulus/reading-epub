@@ -24,6 +24,14 @@ dipakai oleh build aplikasi dan dibiarkan apa adanya.
 
 Modul MOBI/FB2/CBZ dibiarkan untuk kemungkinan dukungan format lain nanti.
 
+## Kekurangan yang diakali di luar vendor
+
+- `epub.js` `getMetadata`: `belongsTo.series?.map(...) ?? calibre ? {...} : null` terbaca sebagai
+  `(series ?? calibre) ? {calibre} : null`, sehingga seri EPUB 3 hilang (jadi objek tanpa nama).
+  Vendor tidak diubah; `seriesFromOpf` di `src/features/library/import/bookFields.ts` membaca seri
+  langsung dari `book.resources.opf`. Cek ulang saat update; bila sudah diperbaiki di upstream,
+  fallback itu boleh dihapus.
+
 ## Cara update
 
 ```sh
