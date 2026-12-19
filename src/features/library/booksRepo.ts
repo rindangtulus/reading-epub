@@ -99,3 +99,9 @@ export async function markBookOpened(id: number): Promise<string> {
   await db.execute("UPDATE books SET last_opened_at = $1 WHERE id = $2", [now, id]);
   return now;
 }
+
+/** Removes the book's row. The EPUB file itself is never touched. */
+export async function deleteBook(id: number): Promise<void> {
+  const db = await getDb();
+  await db.execute("DELETE FROM books WHERE id = $1", [id]);
+}

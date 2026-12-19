@@ -20,6 +20,13 @@ export async function saveCover(
 }
 
 const urlCache = new Map<string, Promise<string>>();
+/** URLs already loaded, for components that want the cover on their first render. */
+const loadedUrls = new Map<string, string>();
+
+/** The object URL if this cover was already loaded this session, else undefined. */
+export function loadedCoverUrl(coverFile: string | null): string | undefined {
+  return coverFile ? loadedUrls.get(coverFile) : undefined;
+}
 
 /** Object URL for a stored thumbnail; cached for the session. */
 export function coverUrl(coverFile: string): Promise<string> {
@@ -29,10 +36,21 @@ export function coverUrl(coverFile: string): Promise<string> {
       const path = await join((await getAppPaths()).coversDir, coverFile);
       const bytes = await readFile(path);
       const type = coverFile.endsWith(".jpg") ? "image/jpeg" : "image/webp";
-      return URL.createObjectURL(new Blob([bytes], { type }));
+      const objectUrl = URL.createObjectURL(new Blob([bytes], { type }));
+      loadedUrls.set(coverFile, objectUrl);
+      return objectUrl;
     })();
     url.catch(() => urlCache.delete(coverFile));
     urlCache.set(coverFile, url);
   }
   return url;
+}
+
+/** Removes a stored thumbnail (when its book leaves the Library) and forgets its object URL. */
+export async function deleteCover(coverFile: string): Promise<void> {
+  const cached = urlCache.get(coverFile);
+  urlCache.delete(coverFile);
+  loadedUrls.delete(coverFile);
+  await invoke("delete_cover", { name: coverFile });
+  cached?.then((url) => URL.revokeObjectURL(url)).catch(() => {});
 }

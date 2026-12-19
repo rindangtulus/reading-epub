@@ -89,6 +89,18 @@ fn save_cover(request: Request<'_>, paths: State<'_, AppPaths>) -> Result<String
     Ok(name.to_string())
 }
 
+/// Deletes a cover thumbnail from the profile's `covers` folder, used when a book is removed
+/// from the Library. Only names `save_cover` could have written are accepted, so this can never
+/// reach anything else (and never an EPUB). A missing file is not an error.
+#[tauri::command]
+fn delete_cover(name: String, paths: State<'_, AppPaths>) -> Result<(), String> {
+    parse_cover_name(&name).ok_or("invalid cover file name")?;
+    match std::fs::remove_file(paths.covers_dir.join(&name)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let profile = profile::from_env().unwrap_or_else(|message| {
@@ -131,7 +143,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_app_paths, save_cover])
+        .invoke_handler(tauri::generate_handler![get_app_paths, save_cover, delete_cover])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

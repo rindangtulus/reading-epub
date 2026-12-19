@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { confirm } from "@tauri-apps/plugin-dialog";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { deleteCover } from "../../lib/covers";
 import { sha256Hex } from "../../lib/hash";
 import {
   fileExists,
@@ -10,6 +12,7 @@ import {
   readEpubBytes,
 } from "../../lib/openEpubFile";
 import {
+  deleteBook,
   findBookByHash,
   listBooks,
   markBookOpened,
@@ -45,6 +48,13 @@ export interface LibraryApi {
   setMissing(id: number, isMissing: boolean): void;
   /** Records that the book was opened now (for "Terakhir dibaca"). */
   markOpened(id: number): void;
+  /**
+   * "Hapus dari Library": asks first, then removes the row and its cover thumbnail. The EPUB
+   * file itself is never touched. Resolves to true when the book was removed.
+   */
+  removeBook(book: BookSummary): Promise<boolean>;
+  /** Shows the EPUB in the system file manager. */
+  revealFile(book: BookSummary): void;
 }
 
 export function useLibrary(): LibraryApi {
@@ -213,6 +223,39 @@ export function useLibrary(): LibraryApi {
       .catch((err: unknown) => console.error("last_opened_at not saved", err));
   }, []);
 
+  const removeBook = useCallback(
+    async (book: BookSummary) => {
+      setNotice(null);
+      const ok = await confirm(
+        `“${book.title}” akan dihapus dari Library beserta cover-nya.\n\n` +
+          `File EPUB aslinya tidak dihapus dan tetap ada di:\n${book.file_path}`,
+        { title: "Hapus dari Library?", kind: "warning", okLabel: "Hapus", cancelLabel: "Batal" },
+      );
+      if (!ok) return false;
+      try {
+        await deleteBook(book.id);
+      } catch (err) {
+        console.error(err);
+        setNotice(`Buku tidak bisa dihapus dari Library: ${errorMessage(err)}`);
+        return false;
+      }
+      if (book.cover_file) {
+        deleteCover(book.cover_file).catch((err: unknown) => console.warn("Cover not deleted", err));
+      }
+      setBooks((prev) => prev.filter((b) => b.id !== book.id));
+      setMissing(book.id, false);
+      return true;
+    },
+    [setMissing],
+  );
+
+  const revealFile = useCallback((book: BookSummary) => {
+    revealItemInDir(book.file_path).catch((err: unknown) => {
+      console.error(err);
+      setNotice(`Lokasi file tidak bisa dibuka: ${errorMessage(err)}`);
+    });
+  }, []);
+
   return {
     books,
     loaded,
@@ -229,5 +272,7 @@ export function useLibrary(): LibraryApi {
     relocate,
     setMissing,
     markOpened,
+    removeBook,
+    revealFile,
   };
 }
