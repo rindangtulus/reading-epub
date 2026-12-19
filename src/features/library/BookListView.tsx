@@ -9,10 +9,9 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { IconInfo } from "../../lib/icons";
+import { IconBookOpen, IconRelocate } from "../../lib/icons";
 import { BookThumb } from "./BookThumb";
 import type { BookSummary } from "./booksRepo";
-import { secondaryButton } from "./buttons";
 import { formatProgress, formatRelative } from "./listing";
 
 /** Fixed row height: 60px thumbnail + 8px padding top and bottom. */
@@ -23,10 +22,11 @@ interface BookListViewProps {
   missing: ReadonlySet<number>;
   selectedId: number | null;
   onSelect(id: number): void;
-  /** Enter or the ⓘ button: Detail Buku. */
+  /** A click on the row or Enter: Detail Buku. */
   onDetail(book: BookSummary): void;
-  /** Double-click or Ctrl/Cmd+Enter: the Reader (or "Cari ulang file" when the file is gone). */
+  /** The row's "Baca" button or Ctrl/Cmd+Enter: straight to the Reader. */
   onOpen(book: BookSummary): void;
+  /** Same entry points as onOpen when the file is missing ("Cari ulang"). */
   onRelocate(book: BookSummary): void;
 }
 
@@ -148,7 +148,6 @@ export const BookListView = forwardRef<BookListViewHandle, BookListViewProps>(fu
               onSelect={onSelect}
               onActivate={activate}
               onDetail={onDetail}
-              onRelocate={onRelocate}
             />
           );
         })}
@@ -168,11 +167,7 @@ interface BookRowProps {
   onSelect(id: number): void;
   onActivate(book: BookSummary): void;
   onDetail(book: BookSummary): void;
-  onRelocate(book: BookSummary): void;
 }
-
-/** Stops a click inside a row control from selecting/activating the row itself. */
-const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 
 const BookRow = memo(function BookRow({
   book,
@@ -185,7 +180,6 @@ const BookRow = memo(function BookRow({
   onSelect,
   onActivate,
   onDetail,
-  onRelocate,
 }: BookRowProps) {
   const progress = formatProgress(book.progress);
   return (
@@ -196,9 +190,9 @@ const BookRow = memo(function BookRow({
       aria-setsize={setSize}
       aria-posinset={position}
       onMouseDown={() => onSelect(book.id)}
-      onDoubleClick={() => onActivate(book)}
+      onClick={() => onDetail(book)}
       className={
-        "group/row absolute inset-x-0 flex cursor-default items-center gap-4 border-b border-line px-6 select-none " +
+        "group/row absolute inset-x-0 flex cursor-pointer items-center gap-4 border-b border-line px-6 select-none " +
         (selected
           ? "bg-accent/12 group-focus-visible:shadow-[inset_3px_0_0_var(--color-accent)]"
           : "hover:bg-panel/70")
@@ -223,20 +217,6 @@ const BookRow = memo(function BookRow({
         )}
       </div>
 
-      {isMissing && (
-        <button
-          type="button"
-          tabIndex={-1}
-          className={secondaryButton}
-          onMouseDown={stop}
-          onDoubleClick={stop}
-          onClick={() => onRelocate(book)}
-          title={`Pilih lokasi baru untuk ${book.file_path}`}
-        >
-          Cari ulang file
-        </button>
-      )}
-
       <div className="flex w-32 shrink-0 items-center gap-2" title={`Progres ${progress}`}>
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
           <div className="h-full rounded-full bg-accent" style={{ width: progress }} />
@@ -251,24 +231,29 @@ const BookRow = memo(function BookRow({
         {lastRead}
       </p>
 
+      {/* Straight to the Reader without the detail panel; "Cari ulang" when the file is gone. */}
       <button
         type="button"
         tabIndex={-1}
-        aria-label={`Detail ${book.title}`}
-        title="Detail buku (Enter)"
-        onMouseDown={stop}
-        onDoubleClick={stop}
-        onClick={() => {
+        aria-label={isMissing ? `Cari ulang file ${book.title}` : `Baca ${book.title}`}
+        title={isMissing ? `Pilih lokasi baru untuk ${book.file_path}` : "Langsung baca (Ctrl+Enter)"}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation(); // not the row's click, which opens Detail Buku
           onSelect(book.id);
-          onDetail(book);
+          onActivate(book);
         }}
         className={
-          "-mr-2 flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-opacity " +
-          "hover:bg-panel hover:text-ink " +
+          "-mr-2 inline-flex h-8 w-28 shrink-0 items-center justify-center gap-1.5 rounded-md border text-sm font-medium " +
+          "transition-opacity focus-visible:opacity-100 " +
+          (isMissing
+            ? "border-red-600/40 text-red-600 hover:bg-red-600/10 "
+            : "border-line bg-app text-ink hover:border-accent hover:text-accent ") +
           (selected ? "opacity-100" : "opacity-0 group-hover/row:opacity-100")
         }
       >
-        <IconInfo width={18} height={18} />
+        {isMissing ? <IconRelocate width={16} height={16} /> : <IconBookOpen width={16} height={16} />}
+        {isMissing ? "Cari ulang" : "Baca"}
       </button>
     </div>
   );

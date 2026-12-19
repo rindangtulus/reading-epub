@@ -106,10 +106,16 @@ export const IconClose = (p: IconProps) => (
   </svg>
 );
 
-export const IconInfo = (p: IconProps) => (
+export const IconBookOpen = (p: IconProps) => (
   <svg {...base} {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 11v5M12 8h.01" />
+    <path d="M12 7v13M12 7c-1.5-1.6-4-2.5-8-2.5v13c4 0 6.5.9 8 2.5 1.5-1.6 4-2.5 8-2.5v-13c-4 0-6.5.9-8 2.5z" />
+  </svg>
+);
+
+export const IconRelocate = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <circle cx="11" cy="11" r="6" />
+    <path d="m20 20-4.5-4.5" />
   </svg>
 );
 

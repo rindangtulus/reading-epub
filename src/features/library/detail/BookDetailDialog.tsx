@@ -28,6 +28,9 @@ interface BookDetailDialogProps {
   onRemove(book: BookSummary): void;
 }
 
+/** Clicks on the backdrop this soon after opening belong to the click that opened it. */
+const DOUBLE_CLICK_MS = 500;
+
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const actionButton =
@@ -52,6 +55,7 @@ export function BookDetailDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const openedAt = useRef(0);
 
   // Open as a modal on mount, close on unmount; animate the cover from the list thumbnail.
   useLayoutEffect(() => {
@@ -59,6 +63,7 @@ export function BookDetailDialog({
     if (!dialog) return;
     const returnFocus = document.activeElement as HTMLElement | null;
     dialog.showModal();
+    openedAt.current = performance.now();
     // showModal focuses the first focusable element; start at the dialog itself instead so the
     // main action is one Tab away and screen readers start with the title.
     dialog.focus();
@@ -76,9 +81,10 @@ export function BookDetailDialog({
     e.preventDefault(); // React owns the open state
     onClose();
   };
-  // A click on the dialog element itself (not its content) is a click on the backdrop.
+  // A click on the dialog element itself (not its content) is a click on the backdrop. One right
+  // after opening is the second half of a double click on the row (old habit): ignore it.
   const onDialogClick = (e: MouseEvent<HTMLDialogElement>) => {
-    if (e.target === e.currentTarget) onClose();
+    if (e.target === e.currentTarget && performance.now() - openedAt.current > DOUBLE_CLICK_MS) onClose();
   };
 
   const series = formatSeries(book.series, book.series_index);
