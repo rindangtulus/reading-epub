@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -88,6 +89,10 @@ export default defineConfig(() => ({
       // 3. tell Vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
+  },
+  test: {
+    // Vitest empties CSS imports unless listed; a test compares global.css with themes.ts.
+    css: { include: [/[\\/]styles[\\/]global\.css/] },
   },
   build: {
     // foliate-js uses top-level await; WebView2 (Chromium) and WebKitGTK/WKWebView support it.

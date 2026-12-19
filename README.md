@@ -96,3 +96,6 @@ src-tauri/             sisi Rust, konfigurasi, CSP, capabilities
 MIT, lihat `LICENSE`. foliate-js berlisensi MIT (© John Factotum).
 Font UI Inter (variable) berlisensi SIL Open Font License 1.1 (© The Inter Project Authors),
 di-bundle dari paket `@fontsource-variable/inter`; teks lisensinya ada di paket itu.
+Font halaman buku (PT Serif, PT Sans, Noto Serif, Noto Sans, Montserrat, Literata) juga
+berlisensi SIL Open Font License 1.1 dan di-bundle di `src/assets/fonts/` beserta `OFL.txt`
+masing-masing (sumber dan versi: `src/assets/fonts/README.md`).
