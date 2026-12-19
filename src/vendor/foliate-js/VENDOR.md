@@ -38,6 +38,13 @@ Modul MOBI/FB2/CBZ dibiarkan untuk kemungkinan dukungan format lain nanti.
   "ResizeObserver loop" setiap frame (±10% CPU saat diam). `useFoliateView` karena itu menutup
   view di cleanup `useLayoutEffect` (sebelum React melepas DOM). Cek ulang saat update.
 
+- `paginator.js` mode gulir (`flow="scrolled"`), di ujung akhir/awal buku: `#scrollNext`/
+  `#scrollPrev` meminta pindah bagian tanpa mengecek bahwa bagian berikutnya ada (mode per
+  halaman mengeceknya lewat `atEnd`/`atStart`). `#goTo` lalu melempar `TypeError` dan
+  `#locked` tidak pernah dilepas, sehingga tombol halaman tidak berfungsi lagi sampai buku
+  dibuka ulang. `atScrolledBookEdge` di `useFoliateView` tidak meneruskan perpindahan halaman
+  di posisi itu. Cek ulang saat update.
+
 ## Cara update
 
 ```sh

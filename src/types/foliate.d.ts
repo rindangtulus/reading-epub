@@ -96,6 +96,13 @@ declare module "foliate-js/view.js" {
     readonly atEnd?: boolean;
     next(distance?: number): Promise<void>;
     prev(distance?: number): Promise<void>;
+    /** Paginator only: lays the section out again, keeping the reading position (its anchor). */
+    render?(): void;
+    /** Paginator only: scrolled mode, and the visible part of the section (px along the flow). */
+    readonly scrolled?: boolean;
+    readonly start?: number;
+    readonly end?: number;
+    readonly viewSize?: number;
   }
 
   export interface ViewEventMap extends HTMLElementEventMap {

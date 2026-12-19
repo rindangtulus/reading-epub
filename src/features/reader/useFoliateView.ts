@@ -8,6 +8,7 @@ import {
   type ResolvedTarget,
   type View,
 } from "foliate-js/view.js";
+import type { PaginatorLayout } from "../settings/reading/paginatorLayout";
 
 export type ReaderStatus = "idle" | "loading" | "ready" | "error";
 
@@ -38,6 +39,11 @@ export interface FoliateViewApi {
    * position, and to every book opened later.
    */
   setStyles(css: string): void;
+  /**
+   * Margin, columns and reading mode (paginatorLayout), applied at once keeping the reading
+   * position, and to every book opened later. Not for fixed-layout books.
+   */
+  setLayout(layout: PaginatorLayout): void;
 }
 
 function describeError(err: unknown): string {
@@ -66,6 +72,51 @@ function forwardKeys(doc: Document) {
     });
     if (!window.dispatchEvent(forwarded)) e.preventDefault();
   });
+}
+
+/**
+ * Sets the paginator attributes for `layout`. `flow` goes last: its
+ * change lays the section out again with all the new values. Other attributes only set CSS
+ * variables (a column count change doesn't even resize), so the caller renders explicitly.
+ */
+function applyLayout(view: View, layout: PaginatorLayout): void {
+  const renderer = view.renderer;
+  if (!renderer || view.isFixedLayout) return;
+  const attrs: Array<[string, string]> = [
+    ["gap", layout.gap],
+    ["max-column-count", String(layout.maxColumnCount)],
+    ["max-inline-size", layout.maxInlineSize],
+  ];
+  let changed = false;
+  for (const [name, value] of attrs) {
+    if (renderer.getAttribute(name) !== value) {
+      renderer.setAttribute(name, value);
+      changed = true;
+    }
+  }
+  if (renderer.getAttribute("flow") !== layout.flow) renderer.setAttribute("flow", layout.flow);
+  else if (changed) renderer.render?.();
+}
+
+/**
+ * Scrolled mode, at the very end (or start) of the book: foliate-js would try to open a section
+ * that doesn't exist there, throw, and stay locked so no page key works anymore (see VENDOR.md).
+ * Paginated mode guards this itself.
+ */
+function atScrolledBookEdge(view: View, dir: 1 | -1): boolean {
+  const r = view.renderer;
+  const sections = view.book?.sections;
+  const index = view.lastLocation?.section?.current;
+  if (!r?.scrolled || !sections || index === undefined) return false;
+  const hasNeighbour = sections.some((s, i) => (dir > 0 ? i > index : i < index) && s.linear !== "no");
+  if (hasNeighbour) return false;
+  return dir > 0 ? (r.viewSize ?? 0) - (r.end ?? 0) <= 2 : (r.start ?? 0) <= 0;
+}
+
+/** The book's language from its metadata (first one), for hyphenation. */
+function bookLanguage(book: Book | undefined): string | undefined {
+  const lang = book?.metadata?.language;
+  return (Array.isArray(lang) ? lang[0] : lang) || undefined;
 }
 
 /**
@@ -115,6 +166,7 @@ export function useFoliateView(): FoliateViewApi {
   const viewRef = useRef<View | null>(null);
   const openSeq = useRef(0);
   const stylesRef = useRef("");
+  const layoutRef = useRef<PaginatorLayout | null>(null);
 
   const [status, setStatus] = useState<ReaderStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +205,15 @@ export function useFoliateView(): FoliateViewApi {
       view.addEventListener("relocate", (e) => {
         if (viewRef.current === view) setLocation({ ...e.detail, atEnd: view.renderer?.atEnd });
       });
-      view.addEventListener("load", (e) => forwardKeys(e.detail.doc));
+      view.addEventListener("load", (e) => {
+        const { doc } = e.detail;
+        forwardKeys(doc);
+        // Hyphenation (hyphens: auto) needs a language: use the book's when the page has none.
+        // Only the rendered copy changes, never the EPUB file.
+        const root = doc.documentElement;
+        const lang = bookLanguage(view.book);
+        if (lang && !root.lang && !root.getAttribute("xml:lang")) root.lang = lang;
+      });
       // Offline app: never open links that point outside the book.
       view.addEventListener("external-link", (e) => e.preventDefault());
       container.append(view);
@@ -162,10 +222,8 @@ export function useFoliateView(): FoliateViewApi {
       try {
         await view.open(file);
         if (seq !== openSeq.current) return null;
-        // Layout defaults until the layout settings exist (Fase 3c): single page, paginated.
-        view.renderer?.setAttribute("flow", "paginated");
-        view.renderer?.setAttribute("max-column-count", "1");
-        // Before the first page renders, so it shows in the reader's theme and font right away.
+        // Before the first page renders, so it opens with the reader's settings right away.
+        if (layoutRef.current) applyLayout(view, layoutRef.current);
         view.renderer?.setStyles?.(stylesRef.current);
         setBook(view.book ?? null);
         const openedAt = await showSavedPosition(view, cfi);
@@ -185,12 +243,22 @@ export function useFoliateView(): FoliateViewApi {
     [destroyView],
   );
 
+  /** Left/right in reading order: -1 back, +1 forward (right-to-left books swap them). */
+  const readingDir = (view: View, side: "left" | "right"): 1 | -1 => {
+    const rtl = view.book?.dir === "rtl";
+    return (side === "right") !== rtl ? 1 : -1;
+  };
+
   const goLeft = useCallback(() => {
-    viewRef.current?.goLeft().catch(console.error);
+    const view = viewRef.current;
+    if (!view || atScrolledBookEdge(view, readingDir(view, "left"))) return;
+    view.goLeft().catch(console.error);
   }, []);
 
   const goRight = useCallback(() => {
-    viewRef.current?.goRight().catch(console.error);
+    const view = viewRef.current;
+    if (!view || atScrolledBookEdge(view, readingDir(view, "right"))) return;
+    view.goRight().catch(console.error);
   }, []);
 
   const goTo = useCallback((href: string) => {
@@ -203,5 +271,10 @@ export function useFoliateView(): FoliateViewApi {
     viewRef.current?.renderer?.setStyles?.(css);
   }, []);
 
-  return { containerRef, status, error, book, location, openFile, goLeft, goRight, goTo, setStyles };
+  const setLayout = useCallback((layout: PaginatorLayout) => {
+    layoutRef.current = layout;
+    if (viewRef.current) applyLayout(viewRef.current, layout);
+  }, []);
+
+  return { containerRef, status, error, book, location, openFile, goLeft, goRight, goTo, setStyles, setLayout };
 }

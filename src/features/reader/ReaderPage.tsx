@@ -6,7 +6,12 @@ import { IconArrowLeft, IconChevronLeft, IconChevronRight } from "../../lib/icon
 import { fileExists, readEpubFile } from "../../lib/openEpubFile";
 import { formatAuthors, getBookTitle } from "../../lib/bookMeta";
 import { buildReaderCSS } from "../settings/reading/buildReaderCSS";
+import { paginatorLayout } from "../settings/reading/paginatorLayout";
 import { useReadingSettings } from "../settings/reading/ReadingSettingsContext";
+import { DEFAULT_READING_SETTINGS, RANGES } from "../settings/reading/readingSettings";
+import { THEME_IDS } from "../settings/reading/themes";
+import { stepValue } from "../../lib/stepValue";
+import { useElementWidth, useWindowWidth } from "../../lib/useElementSize";
 import { READER_FONTS } from "../settings/reading/readerFonts";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { ReadingSettingsPanel } from "./ReadingSettingsPanel";
@@ -50,7 +55,7 @@ export function ReaderPage({
   onRelocate,
 }: ReaderPageProps) {
   const reader = useFoliateView();
-  const { book, location, status, openFile, goLeft, goRight, goTo, setStyles } = reader;
+  const { book, location, status, openFile, goLeft, goRight, goTo, setStyles, setLayout } = reader;
   const bookPath = record.file_path;
 
   const [readError, setReadError] = useState<string | null>(null);
@@ -59,9 +64,21 @@ export function ReaderPage({
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Reading settings → CSS for the book pages, applied live (and to the book about to open).
-  const { settings } = useReadingSettings();
+  // Text settings go into the pages as CSS; margin, columns and mode onto the paginator.
+  const { settings, update } = useReadingSettings();
   const readerCSS = useMemo(() => buildReaderCSS(settings, READER_FONTS, document.baseURI), [settings]);
   useEffect(() => setStyles(readerCSS), [readerCSS, setStyles]);
+  const windowWidth = useWindowWidth();
+  const areaWidth = useElementWidth(reader.containerRef);
+  const layout = useMemo(
+    () => paginatorLayout(settings, windowWidth, areaWidth),
+    [settings, windowWidth, areaWidth],
+  );
+  const { flow, gap, maxColumnCount, maxInlineSize } = layout;
+  useEffect(
+    () => setLayout({ flow, gap, maxColumnCount, maxInlineSize, spreadSuppressed: false }),
+    [flow, gap, maxColumnCount, maxInlineSize, setLayout],
+  );
 
   // Latest callbacks, without re-running the load effect when the parent re-renders.
   const callbacks = useRef({ onOpened, onFileStatus, onPositionSaved });
@@ -142,7 +159,20 @@ export function ReaderPage({
   }, [status, location]);
   const position = location ? positionFromRelocate(location, location.atEnd) : null;
 
-  useReaderKeys({ onLeft: goLeft, onRight: goRight });
+  useReaderKeys({
+    onLeft: goLeft,
+    onRight: goRight,
+    onFontSize: (step) => {
+      if (book?.rendition?.layout === "pre-paginated") return; // fixed layout: no text size
+      update({
+        fontSize: step === 0 ? DEFAULT_READING_SETTINGS.fontSize : stepValue(settings.fontSize, step, RANGES.fontSize),
+      });
+    },
+    onNextTheme: () => {
+      const next = THEME_IDS[(THEME_IDS.indexOf(settings.theme) + 1) % THEME_IDS.length];
+      update({ theme: next });
+    },
+  });
 
   const ready = status === "ready";
   const errorMessage = readError ?? reader.error;
@@ -167,6 +197,7 @@ export function ReaderPage({
       {settingsOpen && (
         <ReadingSettingsPanel
           fixedLayout={book?.rendition?.layout === "pre-paginated"}
+          spreadSuppressed={layout.spreadSuppressed}
           onClose={() => setSettingsOpen(false)}
         />
       )}

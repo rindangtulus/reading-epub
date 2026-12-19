@@ -1,17 +1,51 @@
 import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { IconClose } from "../../lib/icons";
+import { NumberStepper } from "../../lib/NumberStepper";
 import { OptionGrid, type GridOption } from "../../lib/OptionGrid";
 import { SectionTitle } from "../../lib/PageHeader";
-import { SegmentedControl } from "../../lib/SegmentedControl";
+import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
+import { ToggleSwitch } from "../../lib/ToggleSwitch";
+import { SPREAD_MIN_WINDOW_WIDTH } from "../settings/reading/paginatorLayout";
 import { useReadingSettings } from "../settings/reading/ReadingSettingsContext";
 import { PUBLISHER_FONT, READER_FONTS, type FontChoice } from "../settings/reading/readerFonts";
+import {
+  RANGES,
+  type PageLayout,
+  type ReadingFlow,
+  type TextAlign,
+} from "../settings/reading/readingSettings";
 import { THEME_IDS, THEMES, type ThemeId } from "../settings/reading/themes";
 
 interface ReadingSettingsPanelProps {
-  /** Fixed-layout books (comics, picture books) have no text styles to change. */
+  /** Fixed-layout books (comics, picture books): only the theme applies. */
   fixedLayout: boolean;
+  /** "2 halaman" is chosen but the window is too narrow, so one page shows. */
+  spreadSuppressed: boolean;
   onClose(): void;
 }
+
+const PAGE_LAYOUT_OPTIONS: ReadonlyArray<SegmentOption<PageLayout>> = [
+  { value: "single", label: "1 halaman" },
+  { value: "spread", label: "2 halaman", title: "2 halaman berdampingan" },
+];
+
+const FLOW_OPTIONS: ReadonlyArray<SegmentOption<ReadingFlow>> = [
+  { value: "paginated", label: "Per halaman" },
+  { value: "scrolled", label: "Gulir" },
+];
+
+const ALIGN_OPTIONS: ReadonlyArray<SegmentOption<TextAlign>> = [
+  { value: "left", label: "Kiri", title: "Rata kiri" },
+  { value: "justify", label: "Rata", title: "Rata kiri-kanan" },
+  { value: "right", label: "Kanan", title: "Rata kanan" },
+  { value: "publisher", label: "Bawaan", title: "Bawaan buku" },
+];
+
+/** Indonesian decimals: 1,5 */
+const decimal = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+
+const smallA = <span className="text-[13px] leading-none font-semibold">A</span>;
+const largeA = <span className="text-[19px] leading-none font-semibold">A</span>;
 
 const THEME_OPTIONS = THEME_IDS.map((id) => ({
   value: id,
@@ -19,7 +53,7 @@ const THEME_OPTIONS = THEME_IDS.map((id) => ({
   icon: (
     <span
       aria-hidden
-      className="inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] leading-none font-semibold"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] leading-none font-semibold"
       style={{ background: THEMES[id].bg, color: THEMES[id].text, borderColor: THEMES[id].border }}
     >
       A
@@ -32,12 +66,29 @@ const FONT_OPTIONS: ReadonlyArray<GridOption<FontChoice>> = [
   ...READER_FONTS.map((f) => ({ value: f.id, label: f.label, style: { fontFamily: f.stack } })),
 ];
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5">
-      <SectionTitle>{title}</SectionTitle>
+      <div className="flex min-h-5 items-center justify-between gap-2">
+        <SectionTitle>{title}</SectionTitle>
+        {action}
+      </div>
       {children}
     </section>
+  );
+}
+
+/** "Bawaan buku" next to a section title: back to the book's own value. */
+function UseBookDefault({ label, onClick }: { label: string; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${label}: pakai bawaan buku`}
+      className="rounded px-1.5 text-caption text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      Bawaan buku
+    </button>
   );
 }
 
@@ -46,7 +97,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * the book keeps its layout. Changes apply at once (live preview). Esc or a click outside closes
  * it, and focus returns to the "Aa" button.
  */
-export function ReadingSettingsPanel({ fixedLayout, onClose }: ReadingSettingsPanelProps) {
+export function ReadingSettingsPanel({ fixedLayout, spreadSuppressed, onClose }: ReadingSettingsPanelProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { settings, update, reset } = useReadingSettings();
 
@@ -113,17 +164,131 @@ export function ReadingSettingsPanel({ fixedLayout, onClose }: ReadingSettingsPa
             />
           </Section>
 
-          <Section title="Font">
-            {fixedLayout && (
+          {fixedLayout && (
+            <p className="rounded-md bg-panel px-3 py-2 text-caption text-muted" role="note">
+              Buku ini bertata letak tetap (mis. komik atau buku bergambar): tampilan halaman, font,
+              dan spasinya tidak bisa diubah. Tema tetap berlaku.
+            </p>
+          )}
+
+          <Section title="Tampilan halaman">
+            <SegmentedControl<PageLayout>
+              label="Tampilan halaman"
+              options={PAGE_LAYOUT_OPTIONS}
+              value={settings.pageLayout}
+              onChange={(pageLayout) => update({ pageLayout })}
+              fullWidth
+              disabled={fixedLayout}
+            />
+            {spreadSuppressed && !fixedLayout && (
               <p className="text-caption text-muted">
-                Buku ini bertata letak tetap (mis. komik atau buku bergambar), jadi font tidak bisa diubah.
+                Jendela kurang dari {SPREAD_MIN_WINDOW_WIDTH} px, jadi ditampilkan 1 halaman.
               </p>
             )}
+          </Section>
+
+          <Section title="Mode baca">
+            <SegmentedControl<ReadingFlow>
+              label="Mode baca"
+              options={FLOW_OPTIONS}
+              value={settings.flow}
+              onChange={(flow) => update({ flow })}
+              fullWidth
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section title="Font">
             <OptionGrid<FontChoice>
               label="Font"
               options={FONT_OPTIONS}
               value={settings.font}
               onChange={(font) => update({ font })}
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section title="Ukuran font">
+            <NumberStepper
+              label="Ukuran font"
+              {...RANGES.fontSize}
+              value={settings.fontSize}
+              onChange={(fontSize) => update({ fontSize })}
+              format={(v) => `${v} px`}
+              decreaseIcon={smallA}
+              increaseIcon={largeA}
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section title="Jarak baris">
+            <NumberStepper
+              label="Jarak baris"
+              {...RANGES.lineHeight}
+              value={settings.lineHeight}
+              onChange={(lineHeight) => update({ lineHeight })}
+              format={decimal}
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section title="Margin halaman">
+            <NumberStepper
+              label="Margin halaman"
+              {...RANGES.margin}
+              value={settings.margin}
+              onChange={(margin) => update({ margin })}
+              format={(v) => `${v}%`}
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section title="Jarak paragraf">
+            <NumberStepper
+              label="Jarak paragraf"
+              {...RANGES.paragraphSpacing}
+              value={settings.paragraphSpacing}
+              onChange={(paragraphSpacing) => update({ paragraphSpacing })}
+              format={(v) => (v === 0 ? "Bawaan buku" : `${decimal(v)} em`)}
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section
+            title="Indentasi paragraf"
+            action={
+              settings.indent !== null &&
+              !fixedLayout && <UseBookDefault label="Indentasi paragraf" onClick={() => update({ indent: null })} />
+            }
+          >
+            <NumberStepper
+              label="Indentasi paragraf"
+              {...RANGES.indent}
+              value={settings.indent}
+              nullLabel="Bawaan buku"
+              onChange={(indent) => update({ indent })}
+              format={(v) => `${decimal(v)} em`}
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section title="Perataan teks">
+            <SegmentedControl<TextAlign>
+              label="Perataan teks"
+              options={ALIGN_OPTIONS}
+              value={settings.textAlign}
+              onChange={(textAlign) => update({ textAlign })}
+              fullWidth
+              disabled={fixedLayout}
+            />
+          </Section>
+
+          <Section title="Pemenggalan kata">
+            <ToggleSwitch
+              label="Penggal kata di akhir baris"
+              description="Mengikuti bahasa buku"
+              checked={settings.hyphenation}
+              onChange={(hyphenation) => update({ hyphenation })}
               disabled={fixedLayout}
             />
           </Section>
