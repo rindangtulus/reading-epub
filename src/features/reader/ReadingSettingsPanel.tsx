@@ -15,6 +15,7 @@ import {
   type TextAlign,
 } from "../settings/reading/readingSettings";
 import { THEME_IDS, THEMES, type ThemeId } from "../settings/reading/themes";
+import { isMacPlatform, keyCaps, READER_SHORTCUTS } from "./shortcutGuide";
 
 interface ReadingSettingsPanelProps {
   /** Fixed-layout books (comics, picture books): only the theme applies. */
@@ -40,6 +41,35 @@ const ALIGN_OPTIONS: ReadonlyArray<SegmentOption<TextAlign>> = [
   { value: "right", label: "Kanan", title: "Rata kanan" },
   { value: "publisher", label: "Bawaan", title: "Bawaan buku" },
 ];
+
+/** The shortcut guide: one row per action, key caps on the right. */
+function ShortcutList() {
+  const mac = isMacPlatform();
+  return (
+    <dl className="flex flex-col gap-2 text-caption">
+      {READER_SHORTCUTS.map((entry) => (
+        <div key={entry.label} className="flex items-start justify-between gap-3">
+          <dt className="min-w-0 pt-0.5 text-ink">{entry.label}</dt>
+          <dd className="flex shrink-0 flex-wrap items-center justify-end gap-1 text-muted">
+            {entry.combos.map((combo, i) => (
+              <span key={combo.keys.join("+")} className="inline-flex items-center gap-1">
+                {i > 0 && <span aria-hidden="true">/</span>}
+                {keyCaps(combo, mac).map((cap, j) => (
+                  <span key={cap} className="inline-flex items-center gap-1">
+                    {j > 0 && <span aria-hidden="true">+</span>}
+                    <kbd className="min-w-6 rounded border border-line bg-panel px-1.5 py-px text-center font-sans font-medium text-ink tabular-nums">
+                      {cap}
+                    </kbd>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** Indonesian decimals: 1,5 */
 const decimal = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
@@ -300,6 +330,10 @@ export function ReadingSettingsPanel({ fixedLayout, spreadSuppressed, onClose }:
               checked={settings.cornerProgress}
               onChange={(cornerProgress) => update({ cornerProgress })}
             />
+          </Section>
+
+          <Section title="Pintasan keyboard">
+            <ShortcutList />
           </Section>
         </div>
 

@@ -1,0 +1,64 @@
+import type { ReaderKeyHandlers } from "./useReaderKeys";
+
+/** Placeholder for Ctrl (Windows, Linux) or ⌘ (macOS). */
+const MOD = "Mod";
+
+export interface ShortcutCombo {
+  /** Key caps as shown, e.g. ["Mod", "="]. */
+  keys: readonly string[];
+  /** The key press it stands for (tests press it and expect `action`). */
+  event: Readonly<KeyboardEventInit>;
+}
+
+export interface ShortcutEntry {
+  label: string;
+  /** Alternatives, shown as "A / B". */
+  combos: readonly ShortcutCombo[];
+  /** What the Reader does (useReaderKeys); "import" is the app-wide Ctrl/⌘ + O. */
+  action: keyof ReaderKeyHandlers | "import";
+}
+
+/**
+ * The shortcuts that work in the Reader, for the guide in the "Aa" panel. Add new shortcuts
+ * (H, N, V…) here when they are built; shortcutGuide.test.tsx checks each one really works.
+ */
+export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
+  {
+    label: "Halaman sebelumnya / berikutnya",
+    combos: [
+      { keys: ["←"], event: { key: "ArrowLeft" } },
+      { keys: ["→"], event: { key: "ArrowRight" } },
+    ],
+    action: "onLeft", // and onRight; the test checks both
+  },
+  {
+    label: "Perbesar / perkecil huruf",
+    combos: [
+      { keys: [MOD, "="], event: { key: "=", ctrlKey: true } },
+      { keys: [MOD, "−"], event: { key: "-", ctrlKey: true } },
+    ],
+    action: "onFontSize",
+  },
+  {
+    label: "Ukuran huruf bawaan",
+    combos: [{ keys: [MOD, "0"], event: { key: "0", ctrlKey: true } }],
+    action: "onFontSize",
+  },
+  { label: "Tema berikutnya", combos: [{ keys: ["T"], event: { key: "t" } }], action: "onNextTheme" },
+  { label: "Layar penuh", combos: [{ keys: ["F11"], event: { key: "F11" } }], action: "onToggleFullscreen" },
+  {
+    label: "Tutup panel, lalu keluar dari layar penuh",
+    combos: [{ keys: ["Esc"], event: { key: "Escape" } }],
+    action: "onEscape",
+  },
+  { label: "Impor buku", combos: [{ keys: [MOD, "O"], event: { key: "o", ctrlKey: true } }], action: "import" },
+];
+
+/** The key caps of a combination on this platform: Ctrl, or ⌘ on a Mac. */
+export function keyCaps(combo: ShortcutCombo, mac: boolean): string[] {
+  return combo.keys.map((k) => (k === MOD ? (mac ? "⌘" : "Ctrl") : k));
+}
+
+export function isMacPlatform(): boolean {
+  return /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+}
