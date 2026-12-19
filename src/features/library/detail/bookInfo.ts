@@ -62,3 +62,29 @@ export function readActionLabel(progress: number): string {
   if (p <= 0) return "Baca sekarang";
   return `Lanjutkan membaca · ${p < 0.01 ? 1 : Math.floor(p * 100)}%`;
 }
+
+/**
+ * continue: open at the saved position. restart: from the start, after confirming that the
+ * saved position will be replaced. again: from the start without asking (the book is finished).
+ */
+export type ReadActionKind = "continue" | "restart" | "again";
+
+export interface ReadAction {
+  label: string;
+  kind: ReadActionKind;
+}
+
+/** The Detail Buku read buttons for a book's progress: the main one and an optional second. */
+export function readActions(progress: number): { primary: ReadAction; secondary: ReadAction | null } {
+  const p = Math.min(1, Math.max(0, progress || 0));
+  if (p >= 1) {
+    return {
+      primary: { label: "Baca lagi", kind: "again" },
+      secondary: { label: "Buka halaman terakhir", kind: "continue" },
+    };
+  }
+  return {
+    primary: { label: readActionLabel(p), kind: "continue" },
+    secondary: p > 0 ? { label: "Mulai dari awal", kind: "restart" } : null,
+  };
+}

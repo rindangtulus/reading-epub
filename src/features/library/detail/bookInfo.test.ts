@@ -7,6 +7,7 @@ import {
   languageName,
   publishedYear,
   readActionLabel,
+  readActions,
 } from "./bookInfo";
 
 describe("bookInfo", () => {
@@ -52,5 +53,17 @@ describe("bookInfo", () => {
     expect(readActionLabel(0)).toBe("Baca sekarang");
     expect(readActionLabel(0.456)).toBe("Lanjutkan membaca · 45%");
     expect(readActionLabel(0.001)).toBe("Lanjutkan membaca · 1%");
+  });
+
+  it("offers continue / restart, or 'Baca lagi' once the book is finished", () => {
+    expect(readActions(0)).toEqual({ primary: { label: "Baca sekarang", kind: "continue" }, secondary: null });
+    expect(readActions(0.45)).toEqual({
+      primary: { label: "Lanjutkan membaca · 45%", kind: "continue" },
+      secondary: { label: "Mulai dari awal", kind: "restart" },
+    });
+    expect(readActions(1)).toEqual({
+      primary: { label: "Baca lagi", kind: "again" },
+      secondary: { label: "Buka halaman terakhir", kind: "continue" },
+    });
   });
 });

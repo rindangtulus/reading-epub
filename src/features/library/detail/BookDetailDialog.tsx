@@ -12,17 +12,18 @@ import {
   formatSeries,
   languageName,
   publishedYear,
-  readActionLabel,
+  readActions,
+  type ReadAction,
 } from "./bookInfo";
 
 interface BookDetailDialogProps {
   book: BookSummary;
   isMissing: boolean;
   onClose(): void;
-  /** "Baca sekarang" / "Lanjutkan membaca" (until Fase 3 both start at the beginning). */
+  /** "Baca sekarang" / "Lanjutkan membaca" / "Buka halaman terakhir": the saved position. */
   onRead(book: BookSummary): void;
-  /** "Mulai dari awal". */
-  onReadFromStart(book: BookSummary): void;
+  /** "Mulai dari awal" (confirm: the saved position will be replaced) or "Baca lagi". */
+  onReadFromStart(book: BookSummary, options: { confirm: boolean }): void;
   onRelocate(book: BookSummary): void;
   onReveal(book: BookSummary): void;
   onRemove(book: BookSummary): void;
@@ -88,7 +89,11 @@ export function BookDetailDialog({
   };
 
   const series = formatSeries(book.series, book.series_index);
-  const started = book.progress > 0;
+  const actions = readActions(book.progress);
+  const runAction = (action: ReadAction) => {
+    if (action.kind === "continue") onRead(book);
+    else onReadFromStart(book, { confirm: action.kind === "restart" });
+  };
   const titleId = `book-detail-title-${book.id}`;
 
   return (
@@ -164,18 +169,18 @@ export function BookDetailDialog({
               <>
                 <button
                   type="button"
-                  onClick={() => onRead(book)}
+                  onClick={() => runAction(actions.primary)}
                   className={`${actionButton} bg-accent text-white hover:brightness-95`}
                 >
-                  {readActionLabel(book.progress)}
+                  {actions.primary.label}
                 </button>
-                {started && (
+                {actions.secondary && (
                   <button
                     type="button"
-                    onClick={() => onReadFromStart(book)}
+                    onClick={() => actions.secondary && runAction(actions.secondary)}
                     className={`${actionButton} border border-line hover:bg-panel`}
                   >
-                    Mulai dari awal
+                    {actions.secondary.label}
                   </button>
                 )}
               </>
@@ -194,6 +199,11 @@ export function BookDetailDialog({
                 ? `Terakhir dibaca: ${formatRelative(book.last_opened_at)}`
                 : "Belum pernah dibaca"}
             </p>
+            {book.finished_at && (
+              <p className="mt-0.5 text-caption text-muted tabular-nums">
+                Selesai dibaca: {formatRelative(book.finished_at)}
+              </p>
+            )}
           </div>
 
           <BookDescription bookId={book.id} />

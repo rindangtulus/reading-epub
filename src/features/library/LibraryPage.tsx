@@ -3,6 +3,7 @@ import { IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "../../lib/i
 import { PageHeader } from "../../lib/PageHeader";
 import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
 import { useSetting } from "../../lib/settings";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { EmptyState } from "../../lib/EmptyState";
 import { fileExists } from "../../lib/openEpubFile";
 import { BookListView, type BookListViewHandle } from "./BookListView";
@@ -11,7 +12,7 @@ import type { BookSummary } from "./booksRepo";
 import { primaryButton, secondaryButton } from "./buttons";
 import { ImportStatus } from "./ImportStatus";
 import { LibraryToolbar } from "./LibraryToolbar";
-import { DEFAULT_SORT, filterBooks, isSortState, sortBooks } from "./listing";
+import { DEFAULT_SORT, filterBooks, formatProgress, isSortState, sortBooks } from "./listing";
 import type { LibraryApi } from "./useLibrary";
 
 type LibraryView = "list" | "grid" | "shelf";
@@ -26,7 +27,8 @@ const isView = (v: unknown): v is LibraryView => v === "list" || v === "grid" ||
 
 interface LibraryPageProps {
   library: LibraryApi;
-  onOpenBook(book: BookSummary): void;
+  /** Opens the Reader at the saved position, or at the start with `fromStart`. */
+  onOpenBook(book: BookSummary, options?: { fromStart?: boolean }): void;
   /** True while the Reader covers the Library: Detail Buku closes so it can't sit on top. */
   covered: boolean;
 }
@@ -76,6 +78,22 @@ export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) 
     [setMissing],
   );
   const closeDetail = useCallback(() => setDetailId(null), []);
+
+  // "Mulai dari awal" asks first: the saved position is replaced as soon as the first page is
+  // saved. "Baca lagi" (finished book) doesn't ask.
+  const readFromStart = useCallback(
+    async (book: BookSummary, options: { confirm: boolean }) => {
+      if (options.confirm) {
+        const ok = await confirm(
+          `Posisi baca terakhir (${formatProgress(book.progress)}) akan diganti; buku dibuka dari halaman pertama.`,
+          { title: "Mulai dari awal?", kind: "warning", okLabel: "Mulai dari awal", cancelLabel: "Batal" },
+        );
+        if (!ok) return;
+      }
+      onOpenBook(book, { fromStart: true });
+    },
+    [onOpenBook],
+  );
 
   // The Reader opened (e.g. Ctrl+O): a modal dialog would stay above it.
   useEffect(() => {
@@ -173,7 +191,7 @@ export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) 
             selectedId={selectedId}
             onSelect={setSelectedId}
             onDetail={openDetail}
-            onOpen={onOpenBook}
+            onOpen={(book) => onOpenBook(book)}
             onRelocate={onRelocate}
           />
         )}
@@ -185,7 +203,7 @@ export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) 
           isMissing={missing.has(detailBook.id)}
           onClose={closeDetail}
           onRead={onOpenBook}
-          onReadFromStart={onOpenBook}
+          onReadFromStart={(book, options) => void readFromStart(book, options)}
           onRelocate={onRelocate}
           onReveal={revealFile}
           onRemove={(book) => void onRemove(book)}
