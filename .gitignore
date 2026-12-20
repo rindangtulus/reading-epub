@@ -29,3 +29,6 @@ CLAUDE.md
 # Book files are never committed; put local test EPUBs in test-books/
 *.epub
 test-books/
+
+# Rust build output at the repo root (cargo --target-dir from test runs)
+/target/
