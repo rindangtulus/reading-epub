@@ -13,6 +13,8 @@ const handlers = {
   onNextTheme: vi.fn(),
   onToggleFullscreen: vi.fn(),
   onEscape: vi.fn(),
+  onHighlight: vi.fn(),
+  onHighlightNote: vi.fn(),
 } satisfies ReaderKeyHandlers;
 
 function Harness() {
@@ -65,5 +67,29 @@ describe("useReaderKeys: F11 and Esc", () => {
     });
     expect(handlers.onNextTheme).not.toHaveBeenCalled();
     input.remove();
+  });
+});
+
+describe("useReaderKeys: H and N", () => {
+  it("highlights (H) and highlights with a note (N), once per press, any case", () => {
+    press({ key: "h" });
+    press({ key: "N" });
+    press({ key: "h", repeat: true });
+    expect(handlers.onHighlight).toHaveBeenCalledTimes(1);
+    expect(handlers.onHighlightNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while typing (the note box) or with a modifier", () => {
+    const textarea = document.createElement("textarea");
+    document.body.append(textarea);
+    act(() => {
+      textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
+      textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "h", bubbles: true, cancelable: true }));
+    });
+    press({ key: "h", ctrlKey: true });
+    press({ key: "n", altKey: true });
+    textarea.remove();
+    expect(handlers.onHighlight).not.toHaveBeenCalled();
+    expect(handlers.onHighlightNote).not.toHaveBeenCalled();
   });
 });

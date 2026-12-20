@@ -7,6 +7,10 @@ export interface ReaderKeyHandlers {
   onFontSize(step: -1 | 0 | 1): void;
   onNextTheme(): void;
   onToggleFullscreen(): void;
+  /** H: highlight the selected text in the last color. */
+  onHighlight(): void;
+  /** N: highlight the selected text and open its note (or the note of a clicked highlight). */
+  onHighlightNote(): void;
   /** Esc that no open dialog took. */
   onEscape(): void;
 }
@@ -35,6 +39,7 @@ const FONT_SIZE_KEYS: Readonly<Record<string, -1 | 0 | 1>> = {
  * - ArrowLeft / ArrowRight: page left / right (direction-aware in foliate-js)
  * - Ctrl/Cmd + = / - / 0: larger / smaller / default font size
  * - T: next theme
+ * - H / N: highlight the selection / highlight it and open its note
  * - F11: full screen on / off
  * - Esc: close an open panel, then leave full screen (see ReaderPage)
  */
@@ -76,9 +81,17 @@ export function useReaderKeys(handlers: ReaderKeyHandlers) {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         ref.current.onRight();
-      } else if ((e.key === "t" || e.key === "T") && !e.repeat) {
+      } else if (e.repeat) {
+        return;
+      } else if (e.key === "t" || e.key === "T") {
         e.preventDefault();
         ref.current.onNextTheme();
+      } else if (e.key === "h" || e.key === "H") {
+        e.preventDefault();
+        ref.current.onHighlight();
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        ref.current.onHighlightNote();
       }
     };
     window.addEventListener("keydown", onKeyDown);

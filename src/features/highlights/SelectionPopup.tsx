@@ -118,7 +118,7 @@ export function SelectionPopup({
                 type="button"
                 onClick={onNote}
                 className={textButton}
-                title={`Catatan (highlight ${HIGHLIGHT_COLOR_LABELS[markedColor].toLowerCase()})`}
+                title={activeColor ? "Buka catatan" : `Catatan (highlight ${HIGHLIGHT_COLOR_LABELS[markedColor].toLowerCase()})`}
               >
                 Catatan
               </button>

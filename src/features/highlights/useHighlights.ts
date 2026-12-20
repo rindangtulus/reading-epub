@@ -1,10 +1,10 @@
-import { Overlayer } from "foliate-js/overlayer.js";
-import type { DrawAnnotationDetail, View } from "foliate-js/view.js";
+import type { DrawAnnotationDetail, LoadDetail, View } from "foliate-js/view.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ThemeId } from "../settings/reading/themes";
 import { highlightPaint, isHighlightColor, type HighlightColor } from "./highlightColors";
-import { deleteHighlights, listHighlights, saveHighlight, type Highlight } from "./highlightsRepo";
+import { deleteHighlights, listHighlights, saveHighlight, setHighlightNote, type Highlight } from "./highlightsRepo";
 import { mergeNotes, mergeOverlapping } from "./mergeRanges";
+import { drawHighlight, noteIconAt, noteIconColors, type HighlightDrawOptions } from "./noteMarker";
 import { collapseWhitespace, type TextSelection } from "./useTextSelection";
 
 interface Source {
@@ -18,13 +18,17 @@ interface Source {
 interface HighlightAnnotation {
   value: string;
   color: HighlightColor;
+  hasNote: boolean;
   [key: string]: unknown;
 }
+
+/** Shows the pointer cursor over a note icon (the overlayer itself takes no pointer events). */
+const ICON_HOVER_ATTR = "data-note-icon-hover";
 
 const isRange = (v: unknown): v is Range =>
   typeof v === "object" && v !== null && "startContainer" in v && "cloneRange" in v;
 
-const annotationOf = (h: Highlight): HighlightAnnotation => ({ value: h.cfi_range, color: h.color });
+const annotationOf = (h: Highlight): HighlightAnnotation => ({ value: h.cfi_range, color: h.color, hasNote: !!h.note });
 
 /**
  * The book's highlights, drawn with the foliate-js overlayer (the book's DOM is not touched):
@@ -32,10 +36,20 @@ const annotationOf = (h: Highlight): HighlightAnnotation => ({ value: h.cfi_rang
  * and right away when one is added. foliate-js itself redraws them when the text moves (font,
  * size, margin, columns, scrolling, window size).
  */
-export function useHighlights({ events, getView, containerRef }: Source, bookId: number, theme: ThemeId) {
+export function useHighlights(
+  { events, getView, containerRef }: Source,
+  bookId: number,
+  theme: ThemeId,
+  /** A note icon in the page margin was clicked. */
+  onNoteIcon: (highlight: Highlight) => void,
+) {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const list = useRef<Highlight[]>([]);
   const themeRef = useRef(theme);
+  const onNoteIconRef = useRef(onNoteIcon);
+  useEffect(() => {
+    onNoteIconRef.current = onNoteIcon;
+  });
 
   /** Draws (or draws again) every highlight in the sections on screen; the rest wait. */
   const drawAll = useCallback(() => {
@@ -80,15 +94,47 @@ export function useHighlights({ events, getView, containerRef }: Source, bookId:
     };
     // foliate-js found the text of an annotation: paint it in the theme's color.
     const onDraw = (e: Event) => {
-      const { draw, annotation } = (e as CustomEvent<DrawAnnotationDetail>).detail;
+      const { draw, annotation, doc } = (e as CustomEvent<DrawAnnotationDetail>).detail;
       const color = isHighlightColor(annotation.color) ? annotation.color : "yellow";
-      draw(Overlayer.highlight, { color: highlightPaint(themeRef.current, color).fill });
+      const theme = themeRef.current;
+      const options: HighlightDrawOptions = {
+        fill: highlightPaint(theme, color).fill,
+        doc,
+        cfi: annotation.value,
+        iconColors: annotation.hasNote ? noteIconColors(theme, color) : null,
+      };
+      draw(drawHighlight, options);
+    };
+    // A click on a note icon opens the note. It runs before foliate-js' own click handling (a
+    // capture listener), so an icon over the end of a highlight doesn't also open its popup.
+    const onLoad = (e: Event) => {
+      const { doc } = (e as CustomEvent<LoadDetail>).detail;
+      const hit = (ev: MouseEvent) => {
+        const cfi = noteIconAt(doc, ev.clientX, ev.clientY);
+        return cfi ? list.current.find((h) => h.cfi_range === cfi && h.note) : undefined;
+      };
+      const style = doc.createElement("style");
+      style.textContent = `html[${ICON_HOVER_ATTR}], html[${ICON_HOVER_ATTR}] * { cursor: pointer; }`;
+      doc.head?.append(style);
+      doc.addEventListener("mousemove", (ev) => doc.documentElement.toggleAttribute(ICON_HOVER_ATTR, !!hit(ev)));
+      doc.addEventListener(
+        "click",
+        (ev) => {
+          const h = hit(ev);
+          if (!h) return;
+          ev.stopPropagation();
+          onNoteIconRef.current(h);
+        },
+        true,
+      );
     };
     events.addEventListener("create-overlay", onCreateOverlay);
     events.addEventListener("draw-annotation", onDraw);
+    events.addEventListener("load", onLoad);
     return () => {
       events.removeEventListener("create-overlay", onCreateOverlay);
       events.removeEventListener("draw-annotation", onDraw);
+      events.removeEventListener("load", onLoad);
     };
   }, [events, getView]);
 
@@ -184,6 +230,17 @@ export function useHighlights({ events, getView, containerRef }: Source, bookId:
     [getView],
   );
 
+  /** Sets a highlight's note (null: none); its icon appears or goes. */
+  const setNote = useCallback(
+    async (highlight: Highlight, note: string | null): Promise<void> => {
+      const saved = await setHighlightNote(highlight.id, note);
+      if (!saved) return; // deleted meanwhile
+      replaceInList((h) => h.id === saved.id, [saved]);
+      getView()?.addAnnotation(annotationOf(saved)).catch(console.error);
+    },
+    [getView],
+  );
+
   /** Deletes a highlight (and its note) and takes it off the page. */
   const removeHighlight = useCallback(
     async (highlight: Highlight): Promise<void> => {
@@ -194,5 +251,5 @@ export function useHighlights({ events, getView, containerRef }: Source, bookId:
     [getView],
   );
 
-  return { highlights, addHighlight, recolorHighlight, removeHighlight };
+  return { highlights, addHighlight, recolorHighlight, removeHighlight, setNote };
 }

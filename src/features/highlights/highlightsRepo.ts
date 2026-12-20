@@ -53,3 +53,20 @@ export async function deleteHighlights(ids: readonly number[]): Promise<void> {
   const params = ids.map((_, i) => `$${i + 1}`).join(", ");
   await db.execute(`DELETE FROM highlights WHERE id IN (${params})`, [...ids]);
 }
+
+/** Sets the note of a highlight (null: no note). Null when the highlight no longer exists. */
+export async function setHighlightNote(id: number, note: string | null): Promise<Highlight | null> {
+  const db = await getDb();
+  const rows = await db.select<Highlight[]>(
+    `UPDATE highlights SET note = $1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     WHERE id = $2 RETURNING ${COLUMNS}`,
+    [note, id],
+  );
+  return rows[0] ?? null;
+}
+
+/** A note as stored: trimmed, and an empty one is no note at all. */
+export function normalizeNote(text: string): string | null {
+  const trimmed = text.trim();
+  return trimmed ? trimmed : null;
+}

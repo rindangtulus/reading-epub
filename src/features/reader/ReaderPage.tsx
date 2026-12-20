@@ -25,6 +25,8 @@ import { DEFAULT_HIGHLIGHT_COLOR, isHighlightColor, type HighlightColor } from "
 import { SelectionPopup } from "../highlights/SelectionPopup";
 import { useActiveHighlight } from "../highlights/useActiveHighlight";
 import { useHighlights } from "../highlights/useHighlights";
+import { NoteBox } from "../highlights/NoteBox";
+import { useNoteBox } from "../highlights/useNoteBox";
 import { useTextSelection } from "../highlights/useTextSelection";
 import { useSetting } from "../../lib/settings";
 
@@ -93,11 +95,17 @@ export function ReaderPage({
   // Highlights (CLAUDE.md "Highlight & Catatan"): the popup over selected text, and the saved
   // highlights drawn on the pages.
   const { selection, dismiss: dismissSelection } = useTextSelection(reader);
-  const { highlights, addHighlight, recolorHighlight, removeHighlight } = useHighlights(
+  // The note of a highlight, in a box next to it.
+  const { open: openNote, openNote: showNote, close: closeNote } = useNoteBox(reader);
+  const { highlights, addHighlight, recolorHighlight, removeHighlight, setNote } = useHighlights(
     reader,
     record.id,
     settings.theme,
+    // A click on a note icon in the page margin.
+    (h) => showNote(h.id, h.cfi_range),
   );
+  const noteRow = openNote ? highlights.find((h) => h.id === openNote.id) : undefined;
+  const canHighlight = book?.rendition?.layout !== "pre-paginated";
   // A highlight clicked on the page: the same popup, with its color marked and "Hapus".
   const { active: activeHighlight, close: closeActiveHighlight } = useActiveHighlight(reader, highlights);
   const activeRow = activeHighlight ? highlights.find((h) => h.id === activeHighlight.id) : undefined;
@@ -111,12 +119,14 @@ export function ReaderPage({
     isHighlightColor,
   );
   const [popupError, setPopupError] = useState<{ id: number; message: string } | null>(null);
-  const highlightSelection = async (color: HighlightColor) => {
-    if (!selection) return;
+  /** Highlights the selected text; with `withNote` its note box opens (CLAUDE.md: "Catatan"). */
+  const highlightSelection = async (color: HighlightColor, withNote = false) => {
+    if (!selection || !canHighlight) return;
     try {
-      await addHighlight(selection, color, location?.tocItem?.label ?? null);
+      const saved = await addHighlight(selection, color, location?.tocItem?.label ?? null);
       setLastColor(color);
       dismissSelection();
+      if (withNote) showNote(saved.id, saved.cfi_range);
     } catch (err) {
       console.error(err);
       setPopupError({ id: selection.id, message: "Highlight gagal disimpan. Coba lagi." });
@@ -255,10 +265,20 @@ export function ReaderPage({
       update({ theme: next });
     },
     onToggleFullscreen: toggleFullscreen,
-    // Esc, one step per press: selection popup → open panel (the "Aa" dialog closes itself) →
-    // full screen.
+    onHighlight: () => void highlightSelection(lastColor),
+    onHighlightNote: () => {
+      if (selection) void highlightSelection(lastColor, true);
+      else if (activeRow) {
+        closeActiveHighlight();
+        showNote(activeRow.id, activeRow.cfi_range);
+      }
+    },
+    // Esc, one step per press: note box (it also takes Esc itself while typing) → popup of the
+    // selection or of a clicked highlight → open panel (the "Aa" dialog closes itself) → full
+    // screen.
     onEscape: () => {
-      if (selection) dismissSelection();
+      if (openNote) closeNote();
+      else if (selection) dismissSelection();
       else if (activeHighlight) closeActiveHighlight();
       else if (!fullscreen) return;
       else if (tocShown) setTocOpen(false);
@@ -301,11 +321,10 @@ export function ReaderPage({
           text={selection.text}
           theme={settings.theme}
           markedColor={lastColor}
-          canHighlight={book?.rendition?.layout !== "pre-paginated"}
+          canHighlight={canHighlight}
           error={popupError?.id === selection.id ? popupError.message : null}
           onColor={(color) => void highlightSelection(color)}
-          // 4b: the note box opens here; for now "Catatan" highlights in the last color.
-          onNote={() => void highlightSelection(lastColor)}
+          onNote={() => void highlightSelection(lastColor, true)}
           onSaveWord={() => {}}
           onCopy={() => copyText(selection.id, selection.text, dismissSelection)}
         />
@@ -325,10 +344,24 @@ export function ReaderPage({
             if (color === activeRow.color) closeActiveHighlight();
             else void editHighlight(() => recolorHighlight(activeRow, color), "Warna gagal diganti. Coba lagi.");
           }}
-          // "Catatan" for an existing highlight opens its note: Fase 4b.
+          onNote={() => {
+            closeActiveHighlight();
+            showNote(activeRow.id, activeRow.cfi_range);
+          }}
           onSaveWord={() => {}}
           onCopy={() => copyText(-activeRow.id, activeRow.text, closeActiveHighlight)}
           onDelete={() => void editHighlight(() => removeHighlight(activeRow), "Highlight gagal dihapus. Coba lagi.")}
+        />
+      )}
+
+      {openNote && noteRow && (
+        <NoteBox
+          key={noteRow.id}
+          anchor={openNote.anchor}
+          quote={noteRow.text}
+          initialNote={noteRow.note}
+          onSave={(note) => setNote(noteRow, note)}
+          onClose={closeNote}
         />
       )}
 
