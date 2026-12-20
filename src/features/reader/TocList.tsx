@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TocItem } from "foliate-js/view.js";
 import { IconChevronRight } from "../../lib/icons";
 
-interface TocSidebarProps {
+interface TocListProps {
   toc: TocItem[];
   /** The TOC entry for the current reading position (same object as in `toc`). */
   activeItem: TocItem | null | undefined;
@@ -23,7 +23,8 @@ function findAncestors(items: TocItem[], target: TocItem): string[] | null {
   return null;
 }
 
-export function TocSidebar({ toc, activeItem, onNavigate }: TocSidebarProps) {
+/** The book's table of contents, as a tree; the current chapter is marked and kept in view. */
+export function TocList({ toc, activeItem, onNavigate }: TocListProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const activeRef = useRef<HTMLButtonElement | null>(null);
 
@@ -96,19 +97,9 @@ export function TocSidebar({ toc, activeItem, onNavigate }: TocSidebarProps) {
     </ul>
   );
 
-  return (
-    <nav
-      aria-label="Daftar isi"
-      className="flex h-full w-72 shrink-0 flex-col border-r border-line bg-panel"
-    >
-      <h2 className="px-4 pt-4 pb-2 text-label font-semibold tracking-label text-muted uppercase">Daftar isi</h2>
-      <div className="min-h-0 flex-1 overflow-y-auto pr-2 pb-4">
-        {toc.length ? (
-          renderItems(toc, 0)
-        ) : (
-          <p className="px-4 text-body text-muted">Buku ini tidak punya daftar isi.</p>
-        )}
-      </div>
-    </nav>
+  return toc.length ? (
+    <div className="pr-2 pb-4">{renderItems(toc, 0)}</div>
+  ) : (
+    <p className="px-4 py-3 text-body text-muted">Buku ini tidak punya daftar isi.</p>
   );
 }

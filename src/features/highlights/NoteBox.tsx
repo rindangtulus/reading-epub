@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { normalizeNote } from "./highlightsRepo";
 import { placePopup, type Box } from "./popupPlacement";
 import { useDebouncedSave, type SaveStatus } from "./useDebouncedSave";
@@ -36,6 +36,16 @@ export function NoteBox({ anchor, quote, initialNote, onSave, onClose }: NoteBox
   const [style, setStyle] = useState<CSSProperties>({ opacity: 0, left: 0, top: 0 });
   const note = normalizeNote(text);
   const { status, flush } = useDebouncedSave(note, onSave, NOTE_SAVE_DELAY);
+  // What had the focus before (e.g. "Catatan" in the sidebar's list): it gets it back when the
+  // box closes from the keyboard, rather than the focus falling back to the top of the window.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
+      const lost = document.activeElement === document.body || document.activeElement === null;
+      if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    },
+    [opener],
+  );
 
   useLayoutEffect(() => {
     const el = ref.current;

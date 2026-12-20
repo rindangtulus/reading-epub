@@ -45,11 +45,17 @@ export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
     action: "onFontSize",
   },
   { label: "Tema berikutnya", combos: [{ keys: ["T"], event: { key: "t" } }], action: "onNextTheme" },
+  { label: "Buka / tutup sidebar (daftar isi, highlight, bookmark)", combos: [{ keys: ["S"], event: { key: "s" } }], action: "onToggleSidebar" },
+  {
+    label: "Tandai halaman ini / hapus tandanya",
+    combos: [{ keys: [MOD, "B"], event: { key: "b", ctrlKey: true } }],
+    action: "onToggleBookmark",
+  },
   { label: "Highlight teks terpilih (warna terakhir)", combos: [{ keys: ["H"], event: { key: "h" } }], action: "onHighlight" },
   { label: "Highlight + tulis catatan", combos: [{ keys: ["N"], event: { key: "n" } }], action: "onHighlightNote" },
   { label: "Layar penuh", combos: [{ keys: ["F11"], event: { key: "F11" } }], action: "onToggleFullscreen" },
   {
-    label: "Tutup catatan, popup, atau panel, lalu keluar dari layar penuh",
+    label: "Tutup catatan, popup, sidebar, atau panel, lalu keluar dari layar penuh",
     combos: [{ keys: ["Esc"], event: { key: "Escape" } }],
     action: "onEscape",
   },

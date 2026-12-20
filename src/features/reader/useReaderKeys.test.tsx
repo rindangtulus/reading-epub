@@ -15,6 +15,8 @@ const handlers = {
   onEscape: vi.fn(),
   onHighlight: vi.fn(),
   onHighlightNote: vi.fn(),
+  onToggleSidebar: vi.fn(),
+  onToggleBookmark: vi.fn(),
 } satisfies ReaderKeyHandlers;
 
 function Harness() {
@@ -91,5 +93,29 @@ describe("useReaderKeys: H and N", () => {
     textarea.remove();
     expect(handlers.onHighlight).not.toHaveBeenCalled();
     expect(handlers.onHighlightNote).not.toHaveBeenCalled();
+  });
+});
+
+describe("useReaderKeys: sidebar and bookmark", () => {
+  it("opens the sidebar with S and marks the page with Ctrl/Cmd + B, once per press", () => {
+    press({ key: "s" });
+    press({ key: "b", ctrlKey: true });
+    press({ key: "B", metaKey: true });
+    press({ key: "b", ctrlKey: true, repeat: true });
+    press({ key: "b", ctrlKey: true, shiftKey: true });
+    expect(handlers.onToggleSidebar).toHaveBeenCalledTimes(1);
+    expect(handlers.onToggleBookmark).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves S and B to a text field (the highlight search)", () => {
+    const input = document.createElement("input");
+    document.body.append(input);
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "s", bubbles: true, cancelable: true }));
+    });
+    input.remove();
+    press({ key: "b" });
+    expect(handlers.onToggleSidebar).not.toHaveBeenCalled();
+    expect(handlers.onToggleBookmark).not.toHaveBeenCalled();
   });
 });

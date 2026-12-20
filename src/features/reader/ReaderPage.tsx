@@ -16,7 +16,12 @@ import { useWindowFullscreen } from "../../lib/useWindowFullscreen";
 import { READER_FONTS } from "../settings/reading/readerFonts";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { ReadingSettingsPanel } from "./ReadingSettingsPanel";
-import { TocSidebar } from "./TocSidebar";
+import { TocList } from "./TocList";
+import { BookmarkList } from "./BookmarkList";
+import { isSidebarTab, ReaderSidebar, SIDEBAR_ID, type SidebarTab } from "./ReaderSidebar";
+import { SIDEBAR_BUTTON_ID } from "./ReaderToolbar";
+import { useBookmarks } from "./useBookmarks";
+import { HighlightList } from "../highlights/HighlightList";
 import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
 import { CHROME_ATTR, useAutoHideChrome } from "./useAutoHideChrome";
 import { useFoliateView } from "./useFoliateView";
@@ -65,32 +70,74 @@ export function ReaderPage({
   onRelocate,
 }: ReaderPageProps) {
   const reader = useFoliateView();
-  const { book, location, status, openFile, goLeft, goRight, goTo, setStyles, setLayout, setCursorHidden } = reader;
+  const { book, location, status, openFile, goLeft, goRight, goTo, setStyles, setLayout, setCursorHidden, getView } = reader;
   const bookPath = record.file_path;
 
   const [readError, setReadError] = useState<string | null>(null);
   const [fileMissing, setFileMissing] = useState(false);
-  const [tocOpen, setTocOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { settings, update } = useReadingSettings();
 
   // Full screen (CLAUDE.md "Mode Layar Penuh"); leaving the Reader leaves full screen too.
   const { fullscreen, setFullscreen, toggleFullscreen } = useWindowFullscreen({ exitOnUnmount: true });
-  // The table of contents closes in full screen (an open panel keeps the bars shown) and comes
-  // back as it was afterwards.
+  // The sidebar (table of contents, highlights, bookmarks) closes in full screen (an open panel
+  // keeps the bars shown) and comes back as it was afterwards.
   const [fullscreenSeen, setFullscreenSeen] = useState(fullscreen);
-  const [tocBeforeFullscreen, setTocBeforeFullscreen] = useState<boolean | null>(null);
+  const [sidebarBeforeFullscreen, setSidebarBeforeFullscreen] = useState<boolean | null>(null);
   if (fullscreen !== fullscreenSeen) {
     setFullscreenSeen(fullscreen);
     if (fullscreen) {
-      setTocBeforeFullscreen(tocOpen);
-      setTocOpen(false);
-    } else if (tocBeforeFullscreen !== null) {
-      setTocOpen(tocBeforeFullscreen);
-      setTocBeforeFullscreen(null);
+      setSidebarBeforeFullscreen(sidebarOpen);
+      setSidebarOpen(false);
+    } else if (sidebarBeforeFullscreen !== null) {
+      setSidebarOpen(sidebarBeforeFullscreen);
+      setSidebarBeforeFullscreen(null);
     }
   }
-  const tocShown = book != null && tocOpen;
+  const sidebarShown = book != null && sidebarOpen;
+  const [sidebarTab, setSidebarTab] = useSetting<SidebarTab>("reader.sidebarTab", "toc", isSidebarTab);
+  // Bumped when the sidebar is opened from the keyboard: its selected tab takes the focus.
+  const [sidebarFocus, setSidebarFocus] = useState(0);
+  useEffect(() => {
+    if (!sidebarShown) setSidebarFocus(0);
+  }, [sidebarShown]);
+  /** Closes the sidebar; with the focus in it, the focus goes to the sidebar button. */
+  const closeSidebar = () => {
+    const hadFocus = !!document.activeElement?.closest(`#${SIDEBAR_ID}`);
+    setSidebarOpen(false);
+    if (hadFocus) requestAnimationFrame(() => document.getElementById(SIDEBAR_BUTTON_ID)?.focus());
+  };
+  const toggleSidebarFromKeyboard = () => {
+    if (sidebarShown) closeSidebar();
+    else if (book) {
+      setSidebarOpen(true);
+      setSidebarFocus((n) => n + 1);
+    }
+  };
+
+  // Bookmarks (Fase 4c): the page on screen marked or not, and a short notice when that changes
+  // (in full screen the ribbon in the toolbar is hidden).
+  const { bookmarks, onPage: bookmarksHere, toggle: toggleBookmarkHere, remove: removeBookmark } = useBookmarks(
+    record.id,
+    location,
+    getView,
+  );
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 1800);
+    return () => clearTimeout(t);
+  }, [notice]);
+  const toggleBookmark = async () => {
+    try {
+      const result = await toggleBookmarkHere();
+      if (result) setNotice({ id: Date.now(), text: result === "added" ? "Halaman ditandai" : "Tanda halaman dihapus" });
+    } catch (err) {
+      console.error(err);
+      setNotice({ id: Date.now(), text: "Bookmark gagal disimpan. Coba lagi." });
+    }
+  };
 
   // Highlights (CLAUDE.md "Highlight & Catatan"): the popup over selected text, and the saved
   // highlights drawn on the pages.
@@ -119,6 +166,14 @@ export function ReaderPage({
     isHighlightColor,
   );
   const [popupError, setPopupError] = useState<{ id: number; message: string } | null>(null);
+  /** Goes to a highlight (from the sidebar), then opens its note box next to it. */
+  const openNoteOf = async (h: { id: number; cfi_range: string }) => {
+    const view = getView();
+    if (!view) return;
+    await view.goTo(h.cfi_range);
+    // The page is laid out after the jump: try again for a moment until the text is on screen.
+    for (let i = 0; i < 10 && !showNote(h.id, h.cfi_range); i++) await new Promise((r) => setTimeout(r, 100));
+  };
   /** Highlights the selected text; with `withNote` its note box opens (CLAUDE.md: "Catatan"). */
   const highlightSelection = async (color: HighlightColor, withNote = false) => {
     if (!selection || !canHighlight) return;
@@ -153,7 +208,7 @@ export function ReaderPage({
       setPopupError({ id: -activeRow.id, message });
     }
   };
-  const { chromeVisible, cursorHidden } = useAutoHideChrome(fullscreen, settingsOpen || tocShown);
+  const { chromeVisible, cursorHidden } = useAutoHideChrome(fullscreen, settingsOpen || sidebarShown);
   useEffect(() => setCursorHidden(cursorHidden), [cursorHidden, setCursorHidden]);
 
   // Reading settings → CSS for the book pages, applied live (and to the book about to open).
@@ -265,6 +320,8 @@ export function ReaderPage({
       update({ theme: next });
     },
     onToggleFullscreen: toggleFullscreen,
+    onToggleSidebar: toggleSidebarFromKeyboard,
+    onToggleBookmark: () => void toggleBookmark(),
     onHighlight: () => void highlightSelection(lastColor),
     onHighlightNote: () => {
       if (selection) void highlightSelection(lastColor, true);
@@ -281,7 +338,7 @@ export function ReaderPage({
       else if (selection) dismissSelection();
       else if (activeHighlight) closeActiveHighlight();
       else if (!fullscreen) return;
-      else if (tocShown) setTocOpen(false);
+      else if (sidebarShown) setSidebarOpen(false);
       else setFullscreen(false);
     },
   });
@@ -302,9 +359,11 @@ export function ReaderPage({
         title={title}
         author={author}
         bookPath={bookPath}
-        tocOpen={tocOpen}
-        tocAvailable={book != null}
-        onToggleToc={() => setTocOpen((v) => !v)}
+        sidebarOpen={sidebarOpen}
+        bookAvailable={book != null}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        bookmarked={bookmarksHere.length > 0}
+        onToggleBookmark={() => void toggleBookmark()}
         onBack={onBack}
         settingsOpen={settingsOpen}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -374,10 +433,35 @@ export function ReaderPage({
       )}
 
       <div className="flex min-h-0 flex-1">
-        {tocShown && (
+        {sidebarShown && (
           // In full screen the bars lie over the page: keep the list clear of them.
           <div className={`flex min-h-0 ${fullscreen ? "pt-12 pb-8" : ""}`}>
-            <TocSidebar toc={toc} activeItem={location?.tocItem} onNavigate={goTo} />
+            <ReaderSidebar
+              tab={sidebarTab}
+              onTab={setSidebarTab}
+              counts={{ highlights: highlights.length, bookmarks: bookmarks.length }}
+              onClose={closeSidebar}
+              focusRequest={sidebarFocus}
+            >
+              {sidebarTab === "toc" ? (
+                <TocList toc={toc} activeItem={location?.tocItem} onNavigate={goTo} />
+              ) : sidebarTab === "highlights" ? (
+                <HighlightList
+                  highlights={highlights}
+                  theme={settings.theme}
+                  onGo={(h) => goTo(h.cfi_range)}
+                  onOpenNote={(h) => void openNoteOf(h)}
+                  onDelete={removeHighlight}
+                />
+              ) : (
+                <BookmarkList
+                  bookmarks={bookmarks}
+                  onPage={bookmarksHere}
+                  onGo={(b) => goTo(b.cfi)}
+                  onDelete={removeBookmark}
+                />
+              )}
+            </ReaderSidebar>
           </div>
         )}
 
@@ -461,6 +545,20 @@ export function ReaderPage({
           {ready && position ? formatProgress(position.progress) : ""}
         </span>
       </footer>
+
+      {/* Bookmark notices: shown for a moment, and read out by screen readers. They sit in the
+          page's bottom margin (above the footer; in full screen, at the bottom of the screen). */}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 ${fullscreen ? "bottom-2" : "bottom-10"}`}
+      >
+        {notice && (
+          <span key={notice.id} className="block rounded-full bg-ink px-3 py-1.5 text-caption text-app shadow-lg">
+            {notice.text}
+          </span>
+        )}
+      </div>
 
       {/* Full screen, footer hidden: the progress stays in the corner (setting, default on). */}
       {fullscreen && settings.cornerProgress && ready && position && (

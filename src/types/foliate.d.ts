@@ -204,3 +204,12 @@ declare module "foliate-js/overlayer.js" {
     static outline: DrawFunction;
   }
 }
+
+declare module "foliate-js/epubcfi.js" {
+  /** Matches a string of the form epubcfi(…). */
+  export const isCFI: RegExp;
+  /** Orders two CFIs by position in the book: negative when `a` comes first, 0 when equal. */
+  export function compare(a: string, b: string): number;
+  /** The start (or with `toEnd`, the end) of a range CFI, as a CFI of one point. */
+  export function collapse(cfi: string, toEnd?: boolean): string;
+}

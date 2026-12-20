@@ -17,6 +17,8 @@ const handlers = {
   onEscape: vi.fn(),
   onHighlight: vi.fn(),
   onHighlightNote: vi.fn(),
+  onToggleSidebar: vi.fn(),
+  onToggleBookmark: vi.fn(),
 } satisfies ReaderKeyHandlers;
 const onImport = vi.fn();
 

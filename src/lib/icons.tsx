@@ -149,3 +149,17 @@ export const IconTrash = (p: IconProps) => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
   </svg>
 );
+
+/** A ribbon bookmark; `filled` when the page is marked. */
+export const IconBookmark = ({ filled = false, ...p }: IconProps & { filled?: boolean }) => (
+  <svg {...base} {...p}>
+    <path d="M6 3h12v18l-6-4.5L6 21z" fill={filled ? "currentColor" : "none"} />
+  </svg>
+);
+
+export const IconNote = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="M5 4h14v12l-4 4H5z" />
+    <path d="M8 9h8M8 13h5" />
+  </svg>
+);

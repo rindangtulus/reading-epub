@@ -1,4 +1,5 @@
-import { IconArrowLeft, IconFullscreen, IconFullscreenExit, IconToc } from "../../lib/icons";
+import { IconArrowLeft, IconBookmark, IconFullscreen, IconFullscreenExit, IconToc } from "../../lib/icons";
+import { isMacPlatform } from "./shortcutGuide";
 import { CHROME_ATTR } from "./useAutoHideChrome";
 
 interface ReaderToolbarProps {
@@ -6,9 +7,13 @@ interface ReaderToolbarProps {
   author: string;
   /** Full path of the EPUB on disk, shown as a tooltip on the title. */
   bookPath: string;
-  tocOpen: boolean;
-  tocAvailable: boolean;
-  onToggleToc(): void;
+  sidebarOpen: boolean;
+  /** False until the book is open. */
+  bookAvailable: boolean;
+  onToggleSidebar(): void;
+  /** The page on screen has a bookmark: the ribbon is filled. */
+  bookmarked: boolean;
+  onToggleBookmark(): void;
   onBack(): void;
   settingsOpen: boolean;
   onOpenSettings(): void;
@@ -19,6 +24,9 @@ interface ReaderToolbarProps {
   hidden: boolean;
 }
 
+/** The sidebar button: it gets the focus back when the sidebar closes from the keyboard. */
+export const SIDEBAR_BUTTON_ID = "reader-sidebar-button";
+
 const iconButton =
   "inline-flex h-9 w-9 items-center justify-center rounded-md text-ink/80 transition-colors " +
   "hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent " +
@@ -28,9 +36,11 @@ export function ReaderToolbar({
   title,
   author,
   bookPath,
-  tocOpen,
-  tocAvailable,
-  onToggleToc,
+  sidebarOpen,
+  bookAvailable,
+  onToggleSidebar,
+  bookmarked,
+  onToggleBookmark,
   onBack,
   settingsOpen,
   onOpenSettings,
@@ -60,23 +70,36 @@ export function ReaderToolbar({
       </button>
       <button
         type="button"
-        className={`${iconButton} ${tocOpen && tocAvailable ? "text-accent" : ""}`}
-        onClick={onToggleToc}
-        disabled={!tocAvailable}
-        aria-label="Daftar isi"
-        aria-pressed={tocOpen}
-        title="Daftar isi"
+        id={SIDEBAR_BUTTON_ID}
+        className={`${iconButton} ${sidebarOpen && bookAvailable ? "text-accent" : ""}`}
+        onClick={onToggleSidebar}
+        disabled={!bookAvailable}
+        aria-label="Daftar isi, highlight, dan bookmark"
+        aria-pressed={sidebarOpen}
+        title="Daftar isi, highlight, dan bookmark (S)"
       >
         <IconToc />
       </button>
+      {/* Three buttons on each side, so the title stays centered. */}
+      <span className="w-9 shrink-0" aria-hidden="true" />
 
       <div className="min-w-0 flex-1 px-2 text-center leading-tight" title={bookPath}>
         <div className="truncate text-body font-semibold">{title}</div>
         {author && <div className="truncate text-caption text-muted">{author}</div>}
       </div>
 
-      {/* Two buttons on each side, so the title stays centered. */}
       <div className="flex shrink-0 justify-end gap-1">
+        <button
+          type="button"
+          className={`${iconButton} ${bookmarked ? "text-accent" : ""}`}
+          onClick={onToggleBookmark}
+          disabled={!bookAvailable}
+          aria-label="Tandai halaman ini"
+          aria-pressed={bookmarked}
+          title={`${bookmarked ? "Hapus tanda halaman ini" : "Tandai halaman ini"} (${isMacPlatform() ? "⌘" : "Ctrl"}+B)`}
+        >
+          <IconBookmark filled={bookmarked} />
+        </button>
         <button
           type="button"
           className={iconButton}

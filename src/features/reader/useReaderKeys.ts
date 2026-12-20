@@ -7,6 +7,10 @@ export interface ReaderKeyHandlers {
   onFontSize(step: -1 | 0 | 1): void;
   onNextTheme(): void;
   onToggleFullscreen(): void;
+  /** S: open or close the sidebar (table of contents, highlights, bookmarks). */
+  onToggleSidebar(): void;
+  /** Ctrl/Cmd + B: mark the page, or take its mark away. */
+  onToggleBookmark(): void;
   /** H: highlight the selected text in the last color. */
   onHighlight(): void;
   /** N: highlight the selected text and open its note (or the note of a clicked highlight). */
@@ -40,6 +44,7 @@ const FONT_SIZE_KEYS: Readonly<Record<string, -1 | 0 | 1>> = {
  * - Ctrl/Cmd + = / - / 0: larger / smaller / default font size
  * - T: next theme
  * - H / N: highlight the selection / highlight it and open its note
+ * - S: sidebar open / closed; Ctrl/Cmd + B: bookmark the page or take the mark away
  * - F11: full screen on / off
  * - Esc: close an open panel, then leave full screen (see ReaderPage)
  */
@@ -66,6 +71,11 @@ export function useReaderKeys(handlers: ReaderKeyHandlers) {
       }
       const command = e.ctrlKey || e.metaKey;
 
+      if (command && !e.altKey && !e.shiftKey && (e.key === "b" || e.key === "B")) {
+        e.preventDefault();
+        if (!e.repeat) ref.current.onToggleBookmark();
+        return;
+      }
       if (command && !e.altKey) {
         const step = FONT_SIZE_KEYS[e.key];
         if (step === undefined) return;
@@ -92,6 +102,9 @@ export function useReaderKeys(handlers: ReaderKeyHandlers) {
       } else if (e.key === "n" || e.key === "N") {
         e.preventDefault();
         ref.current.onHighlightNote();
+      } else if (e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        ref.current.onToggleSidebar();
       }
     };
     window.addEventListener("keydown", onKeyDown);
