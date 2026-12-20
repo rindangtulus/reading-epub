@@ -45,6 +45,21 @@ Modul MOBI/FB2/CBZ dibiarkan untuk kemungkinan dukungan format lain nanti.
   dibuka ulang. `atScrolledBookEdge` di `useFoliateView` tidak meneruskan perpindahan halaman
   di posisi itu. Cek ulang saat update.
 
+- Cari dalam buku (`src/features/reader/bookSearch.ts`) memakai `searchMatcher` (`search.js`)
+  dan `textWalker` (`text-walker.js`) langsung, bukan `view.search()`. Alasannya: pencarian
+  harus bisa dihentikan dan memberi jeda di tengah satu bagian buku yang panjang. Karena itu
+  matcher dijalankan per potongan teks (Range sebesar sekitar 10.000 karakter, dipotong di
+  batas blok). Range itu diberi properti `body`/`documentElement` berisi `lang`, karena
+  matcher membaca bahasa dari sana. Hal lain yang perlu diketahui:
+  - `view.search()` meneruskan `this.language` (sebuah objek) sebagai `defaultLocale`. App
+    memberi `view.language.canonical`.
+  - `makeExcerpt` di `search.js` memakai `strs.slice(start + 1, end)` dengan string sebagai
+    indeks, dan konteksnya hanya diambil dari node teks pertama/terakhir. Teks yang cocok
+    diambil dari `range.toString()`, dan konteks kiri/kanan dari paragrafnya (`contextOf`).
+  - Sorotan hasil bukan `SEARCH_PREFIX` milik foliate-js. Sorotan itu anotasi biasa dengan
+    `searchMark: true`, digambar oleh `useBookSearch`; `useHighlights` melewatinya.
+  Cek ulang signature `searchMatcher`/`textWalker` saat update.
+
 ## Cara update
 
 ```sh

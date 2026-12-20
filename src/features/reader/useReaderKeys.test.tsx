@@ -17,6 +17,8 @@ const handlers = {
   onHighlightNote: vi.fn(),
   onToggleSidebar: vi.fn(),
   onToggleBookmark: vi.fn(),
+  onFind: vi.fn(),
+  onFindStep: vi.fn(),
 } satisfies ReaderKeyHandlers;
 
 function Harness() {
@@ -117,5 +119,44 @@ describe("useReaderKeys: sidebar and bookmark", () => {
     press({ key: "b" });
     expect(handlers.onToggleSidebar).not.toHaveBeenCalled();
     expect(handlers.onToggleBookmark).not.toHaveBeenCalled();
+  });
+});
+
+describe("useReaderKeys: search", () => {
+  const fromInput = (init: KeyboardEventInit) => {
+    const input = document.createElement("input");
+    document.body.append(input);
+    const e = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true });
+    act(() => {
+      input.dispatchEvent(e);
+    });
+    input.remove();
+    return e;
+  };
+
+  it("opens the search with Ctrl/Cmd + F, also from a text field, and stops the browser's own", () => {
+    press({ key: "f", ctrlKey: true });
+    press({ key: "F", metaKey: true });
+    press({ key: "f", ctrlKey: true, repeat: true });
+    press({ key: "f" });
+    const e = fromInput({ key: "f", ctrlKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(handlers.onFind).toHaveBeenCalledTimes(3);
+  });
+
+  it("steps through the hits with F3 and Shift+F3, also from the search box", () => {
+    press({ key: "F3" });
+    press({ key: "F3", shiftKey: true });
+    fromInput({ key: "F3" });
+    expect(handlers.onFindStep.mock.calls).toEqual([[1], [-1], [1]]);
+  });
+
+  it("leaves Ctrl/Cmd + F to an open dialog", () => {
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    press({ key: "f", ctrlKey: true });
+    dialog.remove();
+    expect(handlers.onFind).not.toHaveBeenCalled();
   });
 });

@@ -50,6 +50,18 @@ export const IconChevronRight = (p: IconProps) => (
   </svg>
 );
 
+export const IconChevronUp = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="m18 15-6-6-6 6" />
+  </svg>
+);
+
+export const IconChevronDown = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
 export const IconArrowLeft = (p: IconProps) => (
   <svg {...base} {...p}>
     <path d="M19 12H5M12 19l-7-7 7-7" />

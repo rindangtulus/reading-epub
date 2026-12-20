@@ -74,9 +74,9 @@ export function ReaderToolbar({
         className={`${iconButton} ${sidebarOpen && bookAvailable ? "text-accent" : ""}`}
         onClick={onToggleSidebar}
         disabled={!bookAvailable}
-        aria-label="Daftar isi, highlight, dan bookmark"
+        aria-label="Daftar isi, highlight, bookmark, dan cari"
         aria-pressed={sidebarOpen}
-        title="Daftar isi, highlight, dan bookmark (S)"
+        title="Daftar isi, highlight, bookmark, dan cari (S)"
       >
         <IconToc />
       </button>

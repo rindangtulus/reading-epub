@@ -50,11 +50,12 @@ describe("ReaderSidebar", () => {
     expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tabs()[1]);
     key(tabs()[1], "End");
-    key(tabs()[2], "ArrowRight");
+    expect(tabs()[3].textContent).toBe("Cari");
+    key(tabs()[3], "ArrowRight");
     expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
     key(tabs()[0], "ArrowLeft");
-    expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
-    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, -1, 0]);
+    expect(tabs()[3].getAttribute("aria-selected")).toBe("true");
+    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, -1, -1, 0]);
     // the arrows changed tabs only: no page was turned
     expect(pageKeys).not.toHaveBeenCalled();
   });

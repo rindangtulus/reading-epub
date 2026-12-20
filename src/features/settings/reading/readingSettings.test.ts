@@ -15,7 +15,7 @@ describe("parseReadingSettings", () => {
     const stored = {
       theme: "dark", font: "literata", fontSize: 22, lineHeight: 1.8, margin: 10, paragraphSpacing: 0.5,
       indent: 1.5, textAlign: "left", hyphenation: false, pageLayout: "spread", flow: "scrolled",
-      cornerProgress: false,
+      cornerProgress: false, chapterMarkers: false, highlightMarkers: false,
     };
     expect(parseReadingSettings(stored)).toEqual(stored);
   });
@@ -30,7 +30,7 @@ describe("parseReadingSettings", () => {
     expect(parseReadingSettings({
       theme: "neon", font: "Comic Sans", fontSize: "18", lineHeight: Number.NaN, textAlign: "center",
       hyphenation: "yes", pageLayout: "triple", flow: "auto", indent: "1em",
-      cornerProgress: 1,
+      cornerProgress: 1, chapterMarkers: "on", highlightMarkers: null,
     })).toEqual(DEFAULT_READING_SETTINGS);
   });
 
@@ -49,7 +49,7 @@ describe("parseReadingSettings", () => {
     expect(DEFAULT_READING_SETTINGS).toEqual({
       theme: "light", font: "publisher", fontSize: 18, lineHeight: 1.5, margin: 6, paragraphSpacing: 0,
       indent: null, textAlign: "justify", hyphenation: true, pageLayout: "single", flow: "paginated",
-      cornerProgress: true,
+      cornerProgress: true, chapterMarkers: true, highlightMarkers: true,
     });
   });
 });

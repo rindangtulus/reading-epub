@@ -47,6 +47,8 @@ declare module "foliate-js/view.js" {
     id: string | number;
     linear?: string;
     size?: number;
+    /** Parses the section's document (not rendered); missing for sections without one. */
+    createDocument?(): Promise<Document>;
   }
 
   export interface Book {
@@ -139,6 +141,8 @@ declare module "foliate-js/view.js" {
     book?: Book;
     renderer?: Renderer;
     isFixedLayout: boolean;
+    /** The book's language, from its metadata. */
+    language?: { canonical?: string };
     lastLocation?: RelocateDetail | null;
     open(book: File | Blob | string): Promise<void>;
     close(): void;
@@ -149,7 +153,10 @@ declare module "foliate-js/view.js" {
     goRight(): Promise<void>;
     prev(distance?: number): Promise<void>;
     next(distance?: number): Promise<void>;
+    /** Where each section starts in the book, 0–1 (plus 1 at the end). */
     getSectionFractions(): number[];
+    /** The table-of-contents entry (and page-list entry) a range in section `index` lies in. */
+    getProgressOf(index: number, range: Range): { tocItem?: TocItem | null; pageItem?: TocItem | null };
     /** Maps a CFI to its section and an anchor in it; throws on a malformed CFI. */
     resolveCFI(cfi: string): ResolvedTarget;
     /** The CFI of a range in section `index`. */
@@ -212,4 +219,33 @@ declare module "foliate-js/epubcfi.js" {
   export function compare(a: string, b: string): number;
   /** The start (or with `toEnd`, the end) of a range CFI, as a CFI of one point. */
   export function collapse(cfi: string, toEnd?: boolean): string;
+}
+
+declare module "foliate-js/text-walker.js" {
+  /** Walks the text nodes of a document or range (passed to searchMatcher). */
+  export const textWalker: unknown;
+}
+
+declare module "foliate-js/search.js" {
+  /** Text around a match: up to 50 characters before and after. */
+  export interface SearchExcerpt {
+    pre: string;
+    match: string;
+    post: string;
+  }
+  export interface SearchMatcherOptions {
+    defaultLocale?: string;
+    matchCase?: boolean;
+    matchDiacritics?: boolean;
+    matchWholeWords?: boolean;
+  }
+  /**
+   * A document, or a range of one: the matcher reads the language from `body` and
+   * `documentElement`, so a range must carry them.
+   */
+  export type SearchTarget = Document | (Range & { body: { lang: string }; documentElement: { lang: string } });
+  export function searchMatcher(
+    textWalker: unknown,
+    options: SearchMatcherOptions,
+  ): (target: SearchTarget, query: string) => Generator<{ range: Range; excerpt: SearchExcerpt }>;
 }

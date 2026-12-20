@@ -30,6 +30,10 @@ export interface ReadingSettings {
   flow: ReadingFlow;
   /** Full screen: a small progress percentage in the corner while the footer is hidden. */
   cornerProgress: boolean;
+  /** Progress bar in the footer: a line where each chapter starts. */
+  chapterMarkers: boolean;
+  /** Progress bar in the footer: a colored dot for each highlight. */
+  highlightMarkers: boolean;
 }
 
 /** Ranges and steps of the number settings (CLAUDE.md "Daftar pengaturan"). */
@@ -59,6 +63,8 @@ export const DEFAULT_READING_SETTINGS: Readonly<ReadingSettings> = {
   pageLayout: "single",
   flow: "paginated",
   cornerProgress: true,
+  chapterMarkers: true,
+  highlightMarkers: true,
 };
 
 const oneOf =
@@ -93,5 +99,7 @@ export function parseReadingSettings(raw: unknown): ReadingSettings {
     pageLayout: isPageLayout(v.pageLayout) ? v.pageLayout : d.pageLayout,
     flow: isFlow(v.flow) ? v.flow : d.flow,
     cornerProgress: typeof v.cornerProgress === "boolean" ? v.cornerProgress : d.cornerProgress,
+    chapterMarkers: typeof v.chapterMarkers === "boolean" ? v.chapterMarkers : d.chapterMarkers,
+    highlightMarkers: typeof v.highlightMarkers === "boolean" ? v.highlightMarkers : d.highlightMarkers,
   };
 }

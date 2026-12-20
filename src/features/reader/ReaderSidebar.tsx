@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
-export const SIDEBAR_TABS = ["toc", "highlights", "bookmarks"] as const;
+export const SIDEBAR_TABS = ["toc", "highlights", "bookmarks", "search"] as const;
 export type SidebarTab = (typeof SIDEBAR_TABS)[number];
 export const isSidebarTab = (v: unknown): v is SidebarTab => SIDEBAR_TABS.includes(v as SidebarTab);
 
@@ -8,6 +8,7 @@ const TAB_LABELS: Readonly<Record<SidebarTab, string>> = {
   toc: "Daftar Isi",
   highlights: "Highlight",
   bookmarks: "Bookmark",
+  search: "Cari",
 };
 
 /** The sidebar carries this id: the Reader checks whether the focus is inside it. */
@@ -26,7 +27,7 @@ interface ReaderSidebarProps {
 }
 
 /**
- * The Reader's left sidebar: tabs for the table of contents, highlights and bookmarks (ARIA tabs:
+ * The Reader's left sidebar: tabs for the table of contents, highlights, bookmarks and search (ARIA tabs:
  * ←/→, Home and End move between them, Tab goes into the list). Esc inside it closes it.
  */
 export function ReaderSidebar({ tab, onTab, counts, onClose, focusRequest, children }: ReaderSidebarProps) {
@@ -62,7 +63,7 @@ export function ReaderSidebar({ tab, onTab, counts, onClose, focusRequest, child
           onClose();
         }
       }}
-      className="flex h-full w-72 shrink-0 flex-col border-r border-line bg-panel"
+      className="flex h-full w-[21rem] shrink-0 flex-col border-r border-line bg-panel"
     >
       <div role="tablist" aria-label="Isi sidebar" className="flex shrink-0 gap-1 border-b border-line px-2 pt-2">
         {SIDEBAR_TABS.map((t) => {
@@ -83,7 +84,7 @@ export function ReaderSidebar({ tab, onTab, counts, onClose, focusRequest, child
               onClick={() => onTab(t)}
               onKeyDown={onTabKeyDown}
               className={
-                "-mb-px flex flex-1 items-center justify-center gap-1 rounded-t-md border-b-2 px-1 py-2 text-body " +
+                "-mb-px flex min-w-0 flex-auto items-center justify-center gap-1 rounded-t-md border-b-2 px-1.5 py-2 text-body whitespace-nowrap " +
                 "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent " +
                 (selected ? "border-accent font-semibold text-ink" : "border-transparent text-muted hover:text-ink")
               }

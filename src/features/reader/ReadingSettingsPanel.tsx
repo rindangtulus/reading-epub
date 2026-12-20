@@ -323,6 +323,21 @@ export function ReadingSettingsPanel({ fixedLayout, spreadSuppressed, onClose }:
             />
           </Section>
 
+          <Section title="Progress bar">
+            <ToggleSwitch
+              label="Penanda bab"
+              description="Garis kecil di posisi tiap bab"
+              checked={settings.chapterMarkers}
+              onChange={(chapterMarkers) => update({ chapterMarkers })}
+            />
+            <ToggleSwitch
+              label="Penanda highlight"
+              description="Titik berwarna di posisi tiap highlight"
+              checked={settings.highlightMarkers}
+              onChange={(highlightMarkers) => update({ highlightMarkers })}
+            />
+          </Section>
+
           <Section title="Layar penuh">
             <ToggleSwitch
               label="Persen di pojok"

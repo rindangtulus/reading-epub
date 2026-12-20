@@ -95,6 +95,7 @@ export function useHighlights(
     // foliate-js found the text of an annotation: paint it in the theme's color.
     const onDraw = (e: Event) => {
       const { draw, annotation, doc } = (e as CustomEvent<DrawAnnotationDetail>).detail;
+      if (annotation.searchMark) return; // a search hit, drawn by useBookSearch
       const color = isHighlightColor(annotation.color) ? annotation.color : "yellow";
       const theme = themeRef.current;
       const options: HighlightDrawOptions = {
@@ -251,5 +252,14 @@ export function useHighlights(
     [getView],
   );
 
-  return { highlights, addHighlight, recolorHighlight, removeHighlight, setNote };
+  /** Draws the highlight of exactly `cfi` again, if there is one (another mark took its place). */
+  const redrawAt = useCallback(
+    (cfi: string) => {
+      const h = list.current.find((x) => x.cfi_range === cfi);
+      if (h) getView()?.addAnnotation(annotationOf(h)).catch(console.error);
+    },
+    [getView],
+  );
+
+  return { highlights, addHighlight, recolorHighlight, removeHighlight, setNote, redrawAt };
 }

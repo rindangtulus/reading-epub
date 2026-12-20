@@ -15,6 +15,10 @@ export interface ReaderKeyHandlers {
   onHighlight(): void;
   /** N: highlight the selected text and open its note (or the note of a clicked highlight). */
   onHighlightNote(): void;
+  /** Ctrl/Cmd + F: the search tab, with the focus in its box. */
+  onFind(): void;
+  /** F3 / Shift+F3: the next / previous search hit. */
+  onFindStep(dir: 1 | -1): void;
   /** Esc that no open dialog took. */
   onEscape(): void;
 }
@@ -45,6 +49,7 @@ const FONT_SIZE_KEYS: Readonly<Record<string, -1 | 0 | 1>> = {
  * - T: next theme
  * - H / N: highlight the selection / highlight it and open its note
  * - S: sidebar open / closed; Ctrl/Cmd + B: bookmark the page or take the mark away
+ * - Ctrl/Cmd + F: search in the book; F3 / Shift+F3: next / previous hit (also while typing)
  * - F11: full screen on / off
  * - Esc: close an open panel, then leave full screen (see ReaderPage)
  */
@@ -61,6 +66,17 @@ export function useReaderKeys(handlers: ReaderKeyHandlers) {
       if (e.key === "F11" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         if (!e.repeat) ref.current.onToggleFullscreen();
+        return;
+      }
+      if (e.key === "F3" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        ref.current.onFindStep(e.shiftKey ? -1 : 1);
+        return;
+      }
+      // Ctrl/Cmd + F also from a text field (the highlight search, a note): it opens the search.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "f" || e.key === "F")) {
+        e.preventDefault();
+        if (!e.repeat && !document.querySelector("dialog[open]")) ref.current.onFind();
         return;
       }
       if (isTypingTarget(e.target)) return;

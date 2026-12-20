@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveReadingPosition, type BookSummary, type SavedPosition } from "../library/booksRepo";
 import { formatProgress } from "../library/listing";
 import { beforeAppClose } from "../../lib/closeGuard";
@@ -22,6 +22,10 @@ import { isSidebarTab, ReaderSidebar, SIDEBAR_ID, type SidebarTab } from "./Read
 import { SIDEBAR_BUTTON_ID } from "./ReaderToolbar";
 import { useBookmarks } from "./useBookmarks";
 import { bookmarkNotice } from "./bookmarks";
+import { useBookSearch } from "./useBookSearch";
+import { SearchPanel } from "./SearchPanel";
+import { useBookMarkers } from "./useBookMarkers";
+import { ProgressBar } from "./ProgressBar";
 import { HighlightList } from "../highlights/HighlightList";
 import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
 import { CHROME_ATTR, useAutoHideChrome } from "./useAutoHideChrome";
@@ -145,7 +149,7 @@ export function ReaderPage({
   const { selection, dismiss: dismissSelection } = useTextSelection(reader);
   // The note of a highlight, in a box next to it.
   const { open: openNote, openNote: showNote, close: closeNote } = useNoteBox(reader);
-  const { highlights, addHighlight, recolorHighlight, removeHighlight, setNote } = useHighlights(
+  const { highlights, addHighlight, recolorHighlight, removeHighlight, setNote, redrawAt } = useHighlights(
     reader,
     record.id,
     settings.theme,
@@ -153,6 +157,38 @@ export function ReaderPage({
     (h) => showNote(h.id, h.cfi_range),
   );
   const noteRow = openNote ? highlights.find((h) => h.id === openNote.id) : undefined;
+  const ready = status === "ready";
+
+  // Search in the book (Fase 4d): the "Cari" tab. The hit gone to is marked on the page until
+  // the search is emptied or the sidebar closes.
+  const search = useBookSearch(reader, ready, settings.theme, location, redrawAt);
+  const { clearMark: clearSearchMark } = search;
+  useEffect(() => {
+    if (!sidebarShown) clearSearchMark();
+  }, [sidebarShown, clearSearchMark]);
+  // Ctrl/Cmd + F: the search box takes the focus (once, when the tab is shown).
+  const [searchFocus, setSearchFocus] = useState(false);
+  const onSearchFocused = useCallback(() => setSearchFocus(false), []);
+  const openSearch = () => {
+    if (!book) return;
+    setSidebarTab("search");
+    setSidebarOpen(true);
+    setSearchFocus(true);
+  };
+  /** F3 / Shift+F3: the next / previous hit, with the "Cari" tab shown (it holds the mark). */
+  const stepSearch = (dir: 1 | -1) => {
+    if (!book) return;
+    if (!search.hits.length) {
+      openSearch();
+      return;
+    }
+    setSidebarTab("search");
+    setSidebarOpen(true);
+    search.step(dir);
+  };
+
+  // Places of chapters, highlights and bookmarks on the footer's progress bar.
+  const markers = useBookMarkers(getView, ready, highlights, bookmarks);
   const canHighlight = book?.rendition?.layout !== "pre-paginated";
   // A highlight clicked on the page: the same popup, with its color marked and "Hapus".
   const { active: activeHighlight, close: closeActiveHighlight } = useActiveHighlight(reader, highlights);
@@ -323,6 +359,16 @@ export function ReaderPage({
     onToggleFullscreen: toggleFullscreen,
     onToggleSidebar: toggleSidebarFromKeyboard,
     onToggleBookmark: () => void toggleBookmark(),
+    onFind: () => {
+      // Selected text (a word or a short phrase) becomes the query.
+      const picked = selection?.text.trim();
+      if (picked && picked.length <= 100) {
+        search.setQuery(picked);
+        dismissSelection();
+      }
+      openSearch();
+    },
+    onFindStep: stepSearch,
     onHighlight: () => void highlightSelection(lastColor),
     onHighlightNote: () => {
       if (selection) void highlightSelection(lastColor, true);
@@ -344,7 +390,6 @@ export function ReaderPage({
     },
   });
 
-  const ready = status === "ready";
   const errorMessage = readError ?? reader.error;
   const toc = book?.toc ?? [];
   const title = record.title || (book ? getBookTitle(book.metadata, record.title) : "");
@@ -454,6 +499,20 @@ export function ReaderPage({
                   onOpenNote={(h) => void openNoteOf(h)}
                   onDelete={removeHighlight}
                 />
+              ) : sidebarTab === "search" ? (
+                <SearchPanel
+                  query={search.query}
+                  onQuery={search.setQuery}
+                  hits={search.hits}
+                  status={search.status}
+                  progress={search.progress}
+                  current={search.current}
+                  onGo={search.go}
+                  onStep={search.step}
+                  onStop={search.stop}
+                  focusInput={searchFocus}
+                  onInputFocused={onSearchFocused}
+                />
               ) : (
                 <BookmarkList
                   bookmarks={bookmarks}
@@ -541,7 +600,17 @@ export function ReaderPage({
           (chromeVisible ? "opacity-100" : "pointer-events-none opacity-0")
         }
       >
-        <span className="min-w-0 truncate">{ready ? (location?.tocItem?.label ?? "") : ""}</span>
+        <span className="max-w-[30%] min-w-0 shrink-0 truncate">{ready ? (location?.tocItem?.label ?? "") : ""}</span>
+        <ProgressBar
+          fraction={ready && position ? position.progress : null}
+          chapters={markers.chapters}
+          highlights={markers.highlightMarks}
+          bookmarks={markers.bookmarkMarks}
+          showChapters={settings.chapterMarkers}
+          showHighlights={settings.highlightMarkers}
+          theme={settings.theme}
+          onSeek={(f) => void getView()?.goToFraction(f)}
+        />
         <span className="shrink-0 tabular-nums" title="Progres buku">
           {ready && position ? formatProgress(position.progress) : ""}
         </span>
