@@ -6,6 +6,8 @@ export interface MenuAction {
   icon?: ReactNode;
   onSelect(): void;
   disabled?: boolean;
+  /** A short line under the label, e.g. why the action is not available. */
+  description?: string;
   /** Destructive actions are shown in red. */
   danger?: boolean;
 }
@@ -108,12 +110,19 @@ export function ActionMenu({ label, actions }: { label: string; actions: MenuAct
               }}
               className={
                 "flex w-full items-center gap-2.5 px-3 py-2 text-left text-body outline-none " +
-                "hover:bg-panel focus-visible:bg-panel disabled:pointer-events-none disabled:opacity-40 " +
+                "hover:bg-panel focus-visible:bg-panel disabled:pointer-events-none disabled:text-muted " +
                 (a.danger ? "text-red-600" : "text-ink")
               }
             >
               {a.icon}
-              {a.label}
+              {a.description ? (
+                <span className="flex min-w-0 flex-col">
+                  <span>{a.label}</span>
+                  <span className="text-caption text-muted">{a.description}</span>
+                </span>
+              ) : (
+                a.label
+              )}
             </button>
           ))}
         </div>

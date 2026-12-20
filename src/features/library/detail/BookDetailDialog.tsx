@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
-import { IconClose, IconFolder, IconTrash } from "../../../lib/icons";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { IconClose, IconDownload, IconFolder, IconTrash } from "../../../lib/icons";
+import { countAnnotations, listHighlights, type AnnotationCounts } from "../../highlights/highlightsRepo";
+import { ExportStatus, useHighlightExport } from "../../highlights/useHighlightExport";
 import type { BookSummary } from "../booksRepo";
 import { formatProgress, formatRelative } from "../listing";
 import { ActionMenu } from "./ActionMenu";
@@ -25,6 +27,8 @@ interface BookDetailDialogProps {
   /** "Mulai dari awal" (confirm: the saved position will be replaced) or "Baca lagi". */
   onReadFromStart(book: BookSummary, options: { confirm: boolean }): void;
   onRelocate(book: BookSummary): void;
+  /** A click on the summary: the Reader, with its sidebar on that tab. */
+  onReadAt(book: BookSummary, tab: "highlights" | "bookmarks"): void;
   onReveal(book: BookSummary): void;
   onRemove(book: BookSummary): void;
 }
@@ -50,9 +54,28 @@ export function BookDetailDialog({
   onRead,
   onReadFromStart,
   onRelocate,
+  onReadAt,
   onReveal,
   onRemove,
 }: BookDetailDialogProps) {
+  // Highlights, notes and bookmarks of this book (CLAUDE.md "Detail Buku" > Ringkasan).
+  const [counts, setCounts] = useState<AnnotationCounts | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setCounts(null);
+    countAnnotations(book.id)
+      .then((c) => !cancelled && setCounts(c))
+      .catch((err: unknown) => console.error("Counts not loaded", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [book.id]);
+  const highlightExport = useHighlightExport();
+  const exportAll = async () => {
+    const rows = await listHighlights(book.id);
+    await highlightExport.run({ title: book.title, author: book.author }, rows);
+  };
+
   const dialogRef = useRef<HTMLDialogElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -125,6 +148,13 @@ export function BookDetailDialog({
             <ActionMenu
               label="Menu buku"
               actions={[
+                {
+                  label: "Ekspor highlight…",
+                  icon: <IconDownload width={18} height={18} />,
+                  onSelect: () => void exportAll(),
+                  disabled: !counts?.highlights || highlightExport.busy,
+                  description: counts && !counts.highlights ? "Belum ada highlight di buku ini" : "File Markdown",
+                },
                 {
                   label: "Buka lokasi file",
                   icon: <IconFolder width={18} height={18} />,
@@ -206,6 +236,9 @@ export function BookDetailDialog({
             )}
           </div>
 
+          {counts && <AnnotationSummary counts={counts} disabled={isMissing} onOpen={(tab) => onReadAt(book, tab)} />}
+          {highlightExport.state.kind !== "idle" && <ExportStatus state={highlightExport.state} />}
+
           <BookDescription bookId={book.id} />
 
           <details className="group rounded-md border border-line">
@@ -228,6 +261,45 @@ export function BookDetailDialog({
         </div>
       </div>
     </dialog>
+  );
+}
+
+/**
+ * "12 highlight · 3 catatan · 2 bookmark" (only what there is). Each part opens the Reader with
+ * its sidebar on the matching tab (notes: the highlight tab, where notes live).
+ */
+function AnnotationSummary({
+  counts,
+  disabled,
+  onOpen,
+}: {
+  counts: AnnotationCounts;
+  disabled: boolean;
+  onOpen(tab: "highlights" | "bookmarks"): void;
+}) {
+  const parts = [
+    { n: counts.highlights, label: "highlight", tab: "highlights" as const, hint: "Buka daftar highlight" },
+    { n: counts.notes, label: "catatan", tab: "highlights" as const, hint: "Buka daftar highlight (dengan catatannya)" },
+    { n: counts.bookmarks, label: "bookmark", tab: "bookmarks" as const, hint: "Buka daftar bookmark" },
+  ].filter((p) => p.n > 0);
+  if (!parts.length) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-body text-muted">
+      {parts.map((p, i) => (
+        <span key={p.label} className="inline-flex items-center gap-x-1.5">
+          {i > 0 && <span aria-hidden="true">·</span>}
+          <button
+            type="button"
+            onClick={() => onOpen(p.tab)}
+            disabled={disabled}
+            title={disabled ? "File buku tidak ditemukan" : p.hint}
+            className="rounded-sm text-ink tabular-nums underline decoration-line underline-offset-4 hover:decoration-ink disabled:no-underline disabled:text-muted focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            {p.n.toLocaleString("id-ID")} {p.label}
+          </button>
+        </span>
+      ))}
+    </p>
   );
 }
 

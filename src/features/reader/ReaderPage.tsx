@@ -22,11 +22,13 @@ import { isSidebarTab, ReaderSidebar, SIDEBAR_ID, type SidebarTab } from "./Read
 import { SIDEBAR_BUTTON_ID } from "./ReaderToolbar";
 import { useBookmarks } from "./useBookmarks";
 import { bookmarkNotice } from "./bookmarks";
+import { ExternalLinkToast, type BlockedLink } from "./ExternalLinkToast";
 import { useBookSearch } from "./useBookSearch";
 import { SearchPanel } from "./SearchPanel";
 import { useBookMarkers } from "./useBookMarkers";
 import { ProgressBar } from "./ProgressBar";
 import { HighlightList } from "../highlights/HighlightList";
+import { ExportStatus, useHighlightExport } from "../highlights/useHighlightExport";
 import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
 import { CHROME_ATTR, useAutoHideChrome } from "./useAutoHideChrome";
 import { useFoliateView } from "./useFoliateView";
@@ -45,6 +47,8 @@ interface ReaderPageProps {
   record: BookSummary;
   /** "Mulai dari awal" / "Baca lagi": open at the start; the saved position is replaced. */
   fromStart: boolean;
+  /** Opened from Detail Buku's summary: the sidebar starts open on this tab. */
+  initialTab?: SidebarTab;
   onBack(): void;
   /** A position was written to the database (debounced while reading, flushed on close). */
   onPositionSaved(position: SavedPosition): void;
@@ -68,6 +72,7 @@ const sideButton =
 export function ReaderPage({
   record,
   fromStart,
+  initialTab,
   onBack,
   onPositionSaved,
   onOpened,
@@ -102,6 +107,10 @@ export function ReaderPage({
   }
   const sidebarShown = book != null && sidebarOpen;
   const [sidebarTab, setSidebarTab] = useSetting<SidebarTab>("reader.sidebarTab", "toc", isSidebarTab);
+  useEffect(() => {
+    if (initialTab) setSidebarTab(initialTab);
+    // Once, as the book opens; the sidebar starts open.
+  }, []);
   // Bumped when the sidebar is opened from the keyboard: its selected tab takes the focus.
   const [sidebarFocus, setSidebarFocus] = useState(0);
   useEffect(() => {
@@ -162,6 +171,18 @@ export function ReaderPage({
   // Search in the book (Fase 4d): the "Cari" tab. The hit gone to is marked on the page until
   // the search is emptied or the sidebar closes.
   const search = useBookSearch(reader, ready, settings.theme, location, redrawAt);
+
+  // A link out of the book was clicked: it stays closed; a toast shows the URL to copy.
+  const [blockedLink, setBlockedLink] = useState<BlockedLink | null>(null);
+  const closeBlockedLink = useCallback(() => setBlockedLink(null), []);
+  useEffect(() => {
+    const onExternal = (e: Event) => {
+      const href = (e as CustomEvent<{ href_?: unknown }>).detail?.href_;
+      if (typeof href === "string") setBlockedLink({ id: Date.now(), href });
+    };
+    reader.events.addEventListener("external-link", onExternal);
+    return () => reader.events.removeEventListener("external-link", onExternal);
+  }, [reader.events]);
   const { clearMark: clearSearchMark } = search;
   useEffect(() => {
     if (!sidebarShown) clearSearchMark();
@@ -186,6 +207,9 @@ export function ReaderPage({
     setSidebarOpen(true);
     search.step(dir);
   };
+
+  // "Ekspor" in the Highlight tab: the book's highlights as Markdown.
+  const highlightExport = useHighlightExport();
 
   // Places of chapters, highlights and bookmarks on the footer's progress bar.
   const markers = useBookMarkers(getView, ready, highlights, bookmarks);
@@ -498,6 +522,9 @@ export function ReaderPage({
                   onGo={(h) => goTo(h.cfi_range)}
                   onOpenNote={(h) => void openNoteOf(h)}
                   onDelete={removeHighlight}
+                  onExport={() => void highlightExport.run({ title, author: author || null }, highlights)}
+                  exportBusy={highlightExport.busy}
+                  exportStatus={<ExportStatus state={highlightExport.state} />}
                 />
               ) : sidebarTab === "search" ? (
                 <SearchPanel
@@ -629,6 +656,12 @@ export function ReaderPage({
           </span>
         )}
       </div>
+
+      {blockedLink && (
+        <div className={`pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 ${fullscreen ? "bottom-8" : "bottom-16"}`}>
+          <ExternalLinkToast key={blockedLink.id} link={blockedLink} onClose={closeBlockedLink} />
+        </div>
+      )}
 
       {/* Full screen, footer hidden: the progress stays in the corner (setting, default on). */}
       {fullscreen && settings.cornerProgress && ready && position && (

@@ -14,6 +14,7 @@ import { ImportStatus } from "./ImportStatus";
 import { LibraryToolbar } from "./LibraryToolbar";
 import { DEFAULT_SORT, filterBooks, formatProgress, isSortState, sortBooks } from "./listing";
 import type { LibraryApi } from "./useLibrary";
+import type { SidebarTab } from "../reader/ReaderSidebar";
 
 type LibraryView = "list" | "grid" | "shelf";
 
@@ -28,7 +29,7 @@ const isView = (v: unknown): v is LibraryView => v === "list" || v === "grid" ||
 interface LibraryPageProps {
   library: LibraryApi;
   /** Opens the Reader at the saved position, or at the start with `fromStart`. */
-  onOpenBook(book: BookSummary, options?: { fromStart?: boolean }): void;
+  onOpenBook(book: BookSummary, options?: { fromStart?: boolean; tab?: SidebarTab }): void;
   /** True while the Reader covers the Library: Detail Buku closes so it can't sit on top. */
   covered: boolean;
 }
@@ -205,6 +206,7 @@ export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) 
           onRead={onOpenBook}
           onReadFromStart={(book, options) => void readFromStart(book, options)}
           onRelocate={onRelocate}
+          onReadAt={(book, tab) => onOpenBook(book, { tab })}
           onReveal={revealFile}
           onRemove={(book) => void onRemove(book)}
         />

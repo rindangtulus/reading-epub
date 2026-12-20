@@ -70,3 +70,24 @@ export function normalizeNote(text: string): string | null {
   const trimmed = text.trim();
   return trimmed ? trimmed : null;
 }
+
+/** How much a reader has marked in a book (Detail Buku's summary). */
+export interface AnnotationCounts {
+  highlights: number;
+  /** Highlights with a note. */
+  notes: number;
+  bookmarks: number;
+}
+
+export async function countAnnotations(bookId: number): Promise<AnnotationCounts> {
+  const db = await getDb();
+  const rows = await db.select<AnnotationCounts[]>(
+    `SELECT
+       (SELECT COUNT(*) FROM highlights WHERE book_id = $1) AS highlights,
+       (SELECT COUNT(*) FROM highlights WHERE book_id = $1 AND TRIM(COALESCE(note, '')) <> '') AS notes,
+       (SELECT COUNT(*) FROM bookmarks WHERE book_id = $1) AS bookmarks`,
+    [bookId],
+  );
+  const r = rows[0];
+  return { highlights: Number(r?.highlights ?? 0), notes: Number(r?.notes ?? 0), bookmarks: Number(r?.bookmarks ?? 0) };
+}

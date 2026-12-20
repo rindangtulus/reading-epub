@@ -1,5 +1,5 @@
-import { useId, useMemo, useRef, useState } from "react";
-import { IconNote, IconSearch, IconTrash } from "../../lib/icons";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { IconDownload, IconNote, IconSearch, IconTrash } from "../../lib/icons";
 import { byPosition } from "../reader/bookmarks";
 import { useFocusAfterRemove } from "../reader/useFocusAfterRemove";
 import type { ThemeId } from "../settings/reading/themes";
@@ -17,6 +17,11 @@ interface HighlightListProps {
   onGo(highlight: Highlight): void;
   onOpenNote(highlight: Highlight): void;
   onDelete(highlight: Highlight): Promise<void>;
+  /** "Ekspor": all of the book's highlights to a Markdown file. */
+  onExport(): void;
+  exportBusy: boolean;
+  /** Where the last export went (or why it failed). */
+  exportStatus?: ReactNode;
 }
 
 /** Lower case, without accents: "Catatan" finds "catatán". */
@@ -57,7 +62,9 @@ const smallButton =
  * book's highlights per chapter, filtered by color and searched in quotes and notes. A click
  * (or Enter) goes to the highlight; each one has buttons for its note and to delete it.
  */
-export function HighlightList({ highlights, theme, onGo, onOpenNote, onDelete }: HighlightListProps) {
+export function HighlightList({
+  highlights, theme, onGo, onOpenNote, onDelete, onExport, exportBusy, exportStatus,
+}: HighlightListProps) {
   const [query, setQuery] = useState("");
   const [colors, setColors] = useState<ReadonlySet<HighlightColor>>(() => new Set());
   const listRef = useRef<HTMLDivElement>(null);
@@ -126,9 +133,26 @@ export function HighlightList({ highlights, theme, onGo, onOpenNote, onDelete }:
             </button>
           )}
         </div>
-        <p role="status" className="text-caption text-muted">
-          {filtered ? `${shown.length} dari ${highlights.length} highlight` : `${highlights.length} highlight`}
-        </p>
+        <div className="flex items-center gap-2">
+          <p role="status" className="min-w-0 flex-1 text-caption text-muted">
+            {filtered
+              ? `${shown.length} dari ${highlights.length} highlight`
+              : highlights.length
+                ? `${highlights.length} highlight`
+                : "Belum ada highlight untuk diekspor"}
+          </p>
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={!highlights.length || exportBusy}
+            title={highlights.length ? "Ekspor semua highlight buku ini ke file Markdown" : "Belum ada highlight untuk diekspor"}
+            className={`${smallButton} disabled:pointer-events-none disabled:opacity-40`}
+          >
+            <IconDownload width={14} height={14} />
+            {exportBusy ? "Menyimpan…" : "Ekspor"}
+          </button>
+        </div>
+        {exportStatus}
       </div>
 
       <div ref={listRef}>

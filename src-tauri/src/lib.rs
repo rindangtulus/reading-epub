@@ -1,3 +1,4 @@
+mod export;
 mod profile;
 #[cfg(feature = "test-hooks")]
 mod test_hooks;
@@ -221,7 +222,8 @@ pub fn run() {
         get_app_paths,
         save_cover,
         delete_cover,
-        finish_close
+        finish_close,
+        export::export_markdown
     ]);
     #[cfg(feature = "test-hooks")]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -229,6 +231,7 @@ pub fn run() {
         save_cover,
         delete_cover,
         finish_close,
+        export::export_markdown,
         test_hooks::test_import_paths
     ]);
 

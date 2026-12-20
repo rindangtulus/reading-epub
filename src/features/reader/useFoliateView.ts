@@ -47,8 +47,8 @@ export interface FoliateViewApi {
   /** Hides the mouse pointer over the book pages (full screen, idle). */
   setCursorHidden(hidden: boolean): void;
   /**
-   * The current view's "load", "relocate", "create-overlay", "draw-annotation" and
-   * "show-annotation" events, passed on as they come (same `detail`, synchronously). Stays the
+   * The current view's "load", "relocate", "create-overlay", "draw-annotation",
+   * "show-annotation" and "external-link" events, passed on as they come (same `detail`, synchronously). Stays the
    * same object while views come and go, so features can listen once.
    */
   events: EventTarget;
@@ -56,7 +56,7 @@ export interface FoliateViewApi {
   getView(): View | null;
 }
 
-const PASSED_ON = ["load", "relocate", "create-overlay", "draw-annotation", "show-annotation"] as const;
+const PASSED_ON = ["load", "relocate", "create-overlay", "draw-annotation", "show-annotation", "external-link"] as const;
 
 function describeError(err: unknown): string {
   if (err instanceof UnsupportedTypeError) return "Format file tidak didukung. Pilih file .epub.";
@@ -261,7 +261,8 @@ export function useFoliateView(): FoliateViewApi {
         const lang = bookLanguage(view.book);
         if (lang && !root.lang && !root.getAttribute("xml:lang")) root.lang = lang;
       });
-      // Offline app: never open links that point outside the book.
+      // Offline app: never open links that point outside the book (the Reader shows where the
+      // link goes instead). Links inside the book (chapters, footnotes) keep working.
       view.addEventListener("external-link", (e) => e.preventDefault());
       container.append(view);
       viewRef.current = view;
