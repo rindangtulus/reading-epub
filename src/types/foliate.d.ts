@@ -99,7 +99,7 @@ declare module "foliate-js/view.js" {
     next(distance?: number): Promise<void>;
     prev(distance?: number): Promise<void>;
     /** The documents shown now (the paginator: one section; fixed layout: one or two pages). */
-    getContents?(): Array<{ doc: Document; index?: number }>;
+    getContents?(): Array<{ doc: Document; index?: number; overlayer?: import("foliate-js/overlayer.js").Overlayer }>;
     /** Paginator only: lays the section out again, keeping the reading position (its anchor). */
     render?(): void;
     /** Paginator only: scrolled mode, and the visible part of the section (px along the flow). */
@@ -206,6 +206,9 @@ interface HTMLElementTagNameMap {
 declare module "foliate-js/overlayer.js" {
   import type { DrawFunction } from "foliate-js/view.js";
   export class Overlayer {
+    /** Draws `range` with `draw` under `key` (replacing what was there), and again on layout changes. */
+    add(key: string, range: Range, draw: DrawFunction, options?: Record<string, unknown>): void;
+    remove(key: string): void;
     static highlight: DrawFunction;
     static underline: DrawFunction;
     static outline: DrawFunction;

@@ -1,33 +1,50 @@
+import type { ReactNode } from "react";
 import { PageHeader, SectionTitle } from "../../lib/PageHeader";
+import { ToggleSwitch } from "../../lib/ToggleSwitch";
+import { useVocabUnderline } from "../vocab/vocabSettings";
 
-/** Sections of the app settings page, as listed in CLAUDE.md ("Pengaturan Aplikasi"). */
-const SECTIONS: ReadonlyArray<{ title: string; summary: string }> = [
-  { title: "Tampilan", summary: "Tema aplikasi: ikut tema baca, Terang, Sepia, atau Gelap." },
-  { title: "Library", summary: "Gaya punggung buku di Shelf: potongan cover atau warna polos." },
-  {
-    title: "Vocab",
-    summary: "Bahasa arti, ambil arti otomatis saat online, garis bawah kata Vocab di halaman buku.",
-  },
-  { title: "Data", summary: "Lokasi file database, ekspor semua highlight dan Vocab." },
-  { title: "Tentang", summary: "Versi aplikasi, lisensi font dan library pihak ketiga." },
-];
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2" aria-label={title}>
+      <SectionTitle>{title}</SectionTitle>
+      <div className="flex flex-col gap-4 rounded-lg border border-line bg-panel px-4 py-3">{children}</div>
+    </section>
+  );
+}
 
-/** Placeholder: section outline only; controls arrive with their features. */
+const Soon = () => <p className="text-caption text-muted">Segera hadir.</p>;
+
+/**
+ * The app settings (CLAUDE.md "Pengaturan Aplikasi"), section by section. Everything is saved in
+ * the `settings` table and applied at once. Sections whose controls are not built yet say so.
+ */
 export function SettingsPage() {
+  const [underline, setUnderline] = useVocabUnderline();
   return (
     <div className="flex h-full flex-col">
       <PageHeader title="Pengaturan" />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
-          {SECTIONS.map((s) => (
-            <section key={s.title} className="flex flex-col gap-2">
-              <SectionTitle>{s.title}</SectionTitle>
-              <div className="rounded-lg border border-line bg-panel px-4 py-3">
-                <p className="text-body">{s.summary}</p>
-                <p className="mt-1 text-caption text-muted">Segera hadir.</p>
-              </div>
-            </section>
-          ))}
+          <Section title="Tampilan">
+            <Soon />
+          </Section>
+          <Section title="Library">
+            <Soon />
+          </Section>
+          <Section title="Vocab">
+            <ToggleSwitch
+              label="Garis bawah kata Vocab di halaman buku"
+              description="Garis putus-putus tipis di bawah kata yang sudah disimpan. Kata berstatus Hafal tidak diberi garis."
+              checked={underline}
+              onChange={setUnderline}
+            />
+          </Section>
+          <Section title="Data">
+            <Soon />
+          </Section>
+          <Section title="Tentang">
+            <Soon />
+          </Section>
         </div>
       </div>
     </div>

@@ -15,6 +15,8 @@ export interface ReaderKeyHandlers {
   onHighlight(): void;
   /** N: highlight the selected text and open its note (or the note of a clicked highlight). */
   onHighlightNote(): void;
+  /** V: save the selected word (or short phrase) to Vocab. */
+  onSaveWord(): void;
   /** Ctrl/Cmd + F: the search tab, with the focus in its box. */
   onFind(): void;
   /** F3 / Shift+F3: the next / previous search hit. */
@@ -48,10 +50,12 @@ const FONT_SIZE_KEYS: Readonly<Record<string, -1 | 0 | 1>> = {
  * - Ctrl/Cmd + = / - / 0: larger / smaller / default font size
  * - T: next theme
  * - H / N: highlight the selection / highlight it and open its note
+ * - V: save the selected word to Vocab
  * - S: sidebar open / closed; Ctrl/Cmd + B: bookmark the page or take the mark away
  * - Ctrl/Cmd + F: search in the book; F3 / Shift+F3: next / previous hit (also while typing)
  * - F11: full screen on / off
- * - Esc: close an open panel, then leave full screen (see ReaderPage)
+ * - Esc: close a note, the word card, a popup or an open panel, then leave full screen (see
+ *   ReaderPage)
  */
 export function useReaderKeys(handlers: ReaderKeyHandlers) {
   const ref = useRef(handlers);
@@ -118,6 +122,9 @@ export function useReaderKeys(handlers: ReaderKeyHandlers) {
       } else if (e.key === "n" || e.key === "N") {
         e.preventDefault();
         ref.current.onHighlightNote();
+      } else if (e.key === "v" || e.key === "V") {
+        e.preventDefault();
+        ref.current.onSaveWord();
       } else if (e.key === "s" || e.key === "S") {
         e.preventDefault();
         ref.current.onToggleSidebar();

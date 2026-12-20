@@ -17,6 +17,7 @@ const handlers = {
   onEscape: vi.fn(),
   onHighlight: vi.fn(),
   onHighlightNote: vi.fn(),
+  onSaveWord: vi.fn(),
   onToggleSidebar: vi.fn(),
   onToggleBookmark: vi.fn(),
   onFind: vi.fn(),

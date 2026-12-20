@@ -9,8 +9,6 @@ import {
 import { countWords, placePopup, type Box } from "./popupPlacement";
 import { SELECTION_POPUP_ATTR } from "./useTextSelection";
 
-/** "Simpan kata" belongs to Vocab (Fase 5): built, but not shown yet. */
-export const SHOW_SAVE_WORD = false;
 /** CLAUDE.md: "Simpan kata" only for a selection of up to 4 words. */
 export const SAVE_WORD_MAX_WORDS = 4;
 
@@ -32,7 +30,8 @@ interface SelectionPopupProps {
   onColor(color: HighlightColor): void;
   /** "Catatan"; left out to hide it. */
   onNote?(): void;
-  onSaveWord(): void;
+  /** "Simpan kata" (Vocab); left out to hide it (a fixed-layout book's highlight popup). */
+  onSaveWord?(): void;
   onCopy(): Promise<void>;
   /** "Hapus", for an existing highlight. */
   onDelete?(): void;
@@ -44,8 +43,8 @@ const textButton =
 
 /**
  * The small popup above selected text (CLAUDE.md "Highlight & Catatan"): five colors, "Catatan",
- * "Simpan kata" (later) and "Salin". It never takes the focus or the selection away from the
- * page, and always stays inside the window.
+ * "Simpan kata" (up to 4 words) and "Salin". It never takes the focus or the selection away
+ * from the page, and always stays inside the window.
  */
 export function SelectionPopup({
   anchor,
@@ -76,7 +75,7 @@ export function SelectionPopup({
     setStyle({ left, top });
   }, [anchor, error, copied, canHighlight]);
 
-  const showSaveWord = SHOW_SAVE_WORD && countWords(text) <= SAVE_WORD_MAX_WORDS;
+  const showSaveWord = !!onSaveWord && countWords(text) <= SAVE_WORD_MAX_WORDS;
 
   return (
     <div
@@ -126,7 +125,7 @@ export function SelectionPopup({
           </>
         )}
         {showSaveWord && (
-          <button type="button" onClick={onSaveWord} className={textButton}>
+          <button type="button" onClick={onSaveWord} className={textButton} title="Simpan kata ke Vocab (V)">
             Simpan kata
           </button>
         )}

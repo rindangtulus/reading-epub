@@ -59,6 +59,18 @@ Modul MOBI/FB2/CBZ dibiarkan untuk kemungkinan dukungan format lain nanti.
   - Sorotan hasil bukan `SEARCH_PREFIX` milik foliate-js. Sorotan itu anotasi biasa dengan
     `searchMark: true`, digambar oleh `useBookSearch`; `useHighlights` melewatinya.
   Cek ulang signature `searchMatcher`/`textWalker` saat update.
+- **Garis bawah kata Vocab** (Fase 5a, `src/features/vocab/useVocab.ts`):
+  - Tidak lewat `view.addAnnotation`, karena anotasi dikunci dengan CFI-nya. Kata yang
+    di-highlight persis sama akan saling menimpa.
+  - Garisnya ditambahkan langsung ke overlayer halaman dengan kunci sendiri (`vocab:<n>`):
+    `renderer.getContents()[i].overlayer.add(key, range, draw, options)`. Hasilnya tetap
+    di-redraw `overlayer.redraw()` saat layout berubah.
+  - Event `create-overlay` muncul sebelum overlayer baru dipasang (`attach`), jadi
+    penggambarannya ditunda satu microtask.
+  - Klik pada kata ditangkap lebih dulu (capture listener di dokumen halaman), sehingga
+    `hitTest` foliate-js tidak dipakai untuk kata.
+  - Saat update, cek bahwa `getContents()` masih memberi `overlayer` dan `Overlayer` masih punya
+    `add`/`remove`/`redraw`.
 
 ## Cara update
 

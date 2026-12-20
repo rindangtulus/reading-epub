@@ -20,7 +20,7 @@ export interface ShortcutEntry {
 
 /**
  * The shortcuts that work in the Reader, for the guide in the "Aa" panel. Add new shortcuts
- * (V…) here when they are built; shortcutGuide.test.tsx checks each one really works.
+ * here when they are built; shortcutGuide.test.tsx checks each one really works.
  */
 export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
   {
@@ -66,9 +66,10 @@ export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
   },
   { label: "Highlight teks terpilih (warna terakhir)", combos: [{ keys: ["H"], event: { key: "h" } }], action: "onHighlight" },
   { label: "Highlight + tulis catatan", combos: [{ keys: ["N"], event: { key: "n" } }], action: "onHighlightNote" },
+  { label: "Simpan kata terpilih ke Vocab (1–4 kata)", combos: [{ keys: ["V"], event: { key: "v" } }], action: "onSaveWord" },
   { label: "Layar penuh", combos: [{ keys: ["F11"], event: { key: "F11" } }], action: "onToggleFullscreen" },
   {
-    label: "Kosongkan kotak cari, tutup catatan, popup, sidebar, atau panel, lalu keluar dari layar penuh",
+    label: "Kosongkan kotak cari, tutup catatan, kartu kata, popup, sidebar, atau panel, lalu keluar dari layar penuh",
     combos: [{ keys: ["Esc"], event: { key: "Escape" } }],
     action: "onEscape",
   },

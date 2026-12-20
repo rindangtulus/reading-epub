@@ -6,6 +6,8 @@ import { getDb } from "./db";
  * writes go straight to the DB.
  */
 const cache = new Map<string, unknown>();
+/** useSetting hooks per key: a value set by one of them reaches the others at once. */
+const listeners = new Map<string, Set<(value: unknown) => void>>();
 
 export async function getSetting<T>(key: string, isValid: (v: unknown) => v is T): Promise<T | undefined> {
   if (cache.has(key)) {
@@ -64,10 +66,23 @@ export function useSetting<T>(
     // defaultValue/isValid are expected to be stable for a given key, so they are not deps.
   }, [key, state.loaded]);
 
+  // Another useSetting of the same key (e.g. the Pengaturan page) set a new value.
+  useEffect(() => {
+    const onChange = (v: unknown) => setState({ value: isValid(v) ? v : defaultValue, loaded: true });
+    const set = listeners.get(key) ?? new Set();
+    listeners.set(key, set);
+    set.add(onChange);
+    return () => {
+      set.delete(onChange);
+    };
+    // defaultValue/isValid are expected to be stable for a given key, so they are not deps.
+  }, [key]);
+
   const setValue = useCallback(
     (v: T) => {
       setState({ value: v, loaded: true });
       setSetting(key, v).catch((err: unknown) => console.error(`Setting ${key} not saved`, err));
+      for (const fn of listeners.get(key) ?? []) fn(v);
     },
     [key],
   );

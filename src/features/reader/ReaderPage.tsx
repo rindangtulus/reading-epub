@@ -41,6 +41,13 @@ import { NoteBox } from "../highlights/NoteBox";
 import { useNoteBox } from "../highlights/useNoteBox";
 import { useTextSelection } from "../highlights/useTextSelection";
 import { useSetting } from "../../lib/settings";
+import { countWords } from "../highlights/popupPlacement";
+import { SAVE_WORD_MAX_WORDS } from "../highlights/SelectionPopup";
+import { useVocab, type SaveOutcome, type WordTarget } from "../vocab/useVocab";
+import { useVocabUnderline } from "../vocab/vocabSettings";
+import { useWordCard } from "../vocab/useWordCard";
+import { WordCard } from "../vocab/WordCard";
+import { bookLang } from "../vocab/words";
 
 interface ReaderPageProps {
   /** Library record; `file_path` is the single source the reader opens from. */
@@ -59,6 +66,14 @@ interface ReaderPageProps {
   /** "Cari ulang file": the parent lets the user pick the new location and reopens the book. */
   onRelocate(): void;
 }
+
+/** Notices after "Simpan kata" (CLAUDE.md "Vocab"). */
+const SAVE_WORD_NOTICES: Readonly<Record<SaveOutcome, string>> = {
+  "word-added": "Kata disimpan",
+  "context-added": "Konteks ditambahkan",
+  "already-saved": "Kata ini sudah tersimpan di sini",
+  "no-word": "Tidak ada kata untuk disimpan",
+};
 
 const actionButton =
   "inline-flex items-center gap-2 rounded-md px-4 py-2 text-body font-medium " +
@@ -143,13 +158,14 @@ export function ReaderPage({
     const t = setTimeout(() => setNotice(null), 1800);
     return () => clearTimeout(t);
   }, [notice]);
+  const say = (text: string) => setNotice({ id: Date.now(), text });
   const toggleBookmark = async () => {
     try {
       const result = await toggleBookmarkHere();
-      if (result) setNotice({ id: Date.now(), text: bookmarkNotice(result) });
+      if (result) say(bookmarkNotice(result));
     } catch (err) {
       console.error(err);
-      setNotice({ id: Date.now(), text: "Bookmark gagal disimpan. Coba lagi." });
+      say("Bookmark gagal disimpan. Coba lagi.");
     }
   };
 
@@ -217,10 +233,20 @@ export function ReaderPage({
   // A highlight clicked on the page: the same popup, with its color marked and "Hapus".
   const { active: activeHighlight, close: closeActiveHighlight } = useActiveHighlight(reader, highlights);
   const activeRow = activeHighlight ? highlights.find((h) => h.id === activeHighlight.id) : undefined;
-  // Selecting text (e.g. a double click inside a highlight) takes over from a clicked highlight.
+  // Vocab (Fase 5a): saved words of the book's language, underlined on the pages; a click on one
+  // opens its card.
+  const lang = book ? bookLang(book.metadata?.language ?? record.language) : null;
+  const [underlineWords] = useVocabUnderline();
+  const { card: wordCard, open: openWordCard, close: closeWordCard } = useWordCard(reader);
+  const vocab = useVocab(reader, record.id, lang, settings.theme, underlineWords, openWordCard);
+  const cardWord = wordCard ? vocab.words.find((w) => w.id === wordCard.vocabId) : undefined;
+  // Selecting text (e.g. a double click inside a highlight) takes over from a clicked highlight
+  // or word.
   useEffect(() => {
-    if (selection) closeActiveHighlight();
-  }, [selection, closeActiveHighlight]);
+    if (!selection) return;
+    closeActiveHighlight();
+    closeWordCard();
+  }, [selection, closeActiveHighlight, closeWordCard]);
   const [lastColor, setLastColor] = useSetting<HighlightColor>(
     "highlight.lastColor",
     DEFAULT_HIGHLIGHT_COLOR,
@@ -247,6 +273,39 @@ export function ReaderPage({
       console.error(err);
       setPopupError({ id: selection.id, message: "Highlight gagal disimpan. Coba lagi." });
     }
+  };
+  /**
+   * "Simpan kata" / V: saves the text as a Vocab word with the place it was found, then says
+   * what happened. `errorId` is the popup's (see popupError), `done` closes it.
+   */
+  const saveWord = async (target: WordTarget, errorId: number, done: () => void) => {
+    if (countWords(target.text) > SAVE_WORD_MAX_WORDS) {
+      say(`Simpan kata hanya untuk 1–${SAVE_WORD_MAX_WORDS} kata`);
+      return;
+    }
+    try {
+      const outcome = await vocab.saveWord(target, location?.tocItem?.label ?? null);
+      say(SAVE_WORD_NOTICES[outcome]);
+      if (outcome !== "no-word") done();
+    } catch (err) {
+      console.error(err);
+      setPopupError({ id: errorId, message: "Kata gagal disimpan. Coba lagi." });
+    }
+  };
+  const saveSelectedWord = () => {
+    if (selection) void saveWord(selection, selection.id, dismissSelection);
+  };
+  const saveHighlightWord = () => {
+    const view = getView();
+    if (!activeHighlight || !activeRow || !view) return;
+    let index: number;
+    try {
+      index = view.resolveCFI(activeRow.cfi_range).index;
+    } catch {
+      return;
+    }
+    const target = { index, range: activeHighlight.range, text: activeRow.text, cfi: activeRow.cfi_range };
+    void saveWord(target, -activeRow.id, closeActiveHighlight);
   };
   const copyText = async (id: number, text: string, done: () => void) => {
     try {
@@ -394,6 +453,10 @@ export function ReaderPage({
     },
     onFindStep: stepSearch,
     onHighlight: () => void highlightSelection(lastColor),
+    onSaveWord: () => {
+      if (selection) saveSelectedWord();
+      else if (activeHighlight) saveHighlightWord();
+    },
     onHighlightNote: () => {
       if (selection) void highlightSelection(lastColor, true);
       else if (activeRow) {
@@ -401,11 +464,12 @@ export function ReaderPage({
         showNote(activeRow.id, activeRow.cfi_range);
       }
     },
-    // Esc, one step per press: note box (it also takes Esc itself while typing) → popup of the
-    // selection or of a clicked highlight → open panel (the "Aa" dialog closes itself) → full
-    // screen.
+    // Esc, one step per press: note box (it also takes Esc itself while typing) → word card
+    // (likewise) → popup of the selection or of a clicked highlight → open panel (the "Aa"
+    // dialog closes itself) → full screen.
     onEscape: () => {
       if (openNote) closeNote();
+      else if (wordCard) closeWordCard();
       else if (selection) dismissSelection();
       else if (activeHighlight) closeActiveHighlight();
       else if (!fullscreen) return;
@@ -454,7 +518,7 @@ export function ReaderPage({
           error={popupError?.id === selection.id ? popupError.message : null}
           onColor={(color) => void highlightSelection(color)}
           onNote={() => void highlightSelection(lastColor, true)}
-          onSaveWord={() => {}}
+          onSaveWord={saveSelectedWord}
           onCopy={() => copyText(selection.id, selection.text, dismissSelection)}
         />
       )}
@@ -477,7 +541,7 @@ export function ReaderPage({
             closeActiveHighlight();
             showNote(activeRow.id, activeRow.cfi_range);
           }}
-          onSaveWord={() => {}}
+          onSaveWord={saveHighlightWord}
           onCopy={() => copyText(-activeRow.id, activeRow.text, closeActiveHighlight)}
           onDelete={() => void editHighlight(() => removeHighlight(activeRow), "Highlight gagal dihapus. Coba lagi.")}
         />
@@ -491,6 +555,22 @@ export function ReaderPage({
           initialNote={noteRow.note}
           onSave={(note) => setNote(noteRow, note)}
           onClose={closeNote}
+        />
+      )}
+
+      {wordCard && cardWord && (
+        <WordCard
+          key={cardWord.id}
+          anchor={wordCard.anchor}
+          word={cardWord}
+          onStatus={(status) => vocab.setStatus(cardWord.id, status)}
+          onSaveNote={(note) => vocab.setNote(cardWord.id, note)}
+          onDelete={async () => {
+            await vocab.removeWord(cardWord.id);
+            closeWordCard();
+            say("Kata dihapus");
+          }}
+          onClose={closeWordCard}
         />
       )}
 

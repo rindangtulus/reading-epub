@@ -36,7 +36,7 @@ const SHOW_TEXT = 4; // NodeFilter.SHOW_TEXT
 const SKIPPED = new Set(["script", "style"]);
 
 /** The nearest block element around `node` (or `root`). */
-function blockOf(node: Node, root: Node): Node {
+export function blockOf(node: Node, root: Node): Node {
   for (let n = node.parentNode; n && n !== root; n = n.parentNode) {
     if (n.nodeType === 1 && BLOCKS.has((n as Element).localName.toLowerCase())) return n;
   }
