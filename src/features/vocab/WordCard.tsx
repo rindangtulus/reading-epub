@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { IconClose, IconTrash } from "../../lib/icons";
 import { SegmentedControl } from "../../lib/SegmentedControl";
 import { normalizeNote } from "../highlights/highlightsRepo";
 import { placePopup, type Box } from "../highlights/popupPlacement";
 import { useDebouncedSave, type SaveStatus } from "../highlights/useDebouncedSave";
+import { BrowserButton, FullMeaning } from "./dictionary/MeaningView";
+import { useMeaning } from "./dictionary/useMeaning";
 import { WORD_CARD_ATTR } from "./useWordCard";
 import { VOCAB_STATUS_LABELS, VOCAB_STATUSES, type VocabStatus, type VocabWord } from "./vocabRepo";
 
@@ -37,7 +39,8 @@ const smallButton =
 /**
  * The card of a saved word (CLAUDE.md "Vocab"), opened by clicking an underlined word: the word,
  * its learning status, "Catatanku" (saved by itself while typing), how many places it was saved
- * from, "Cari arti" (Fase 5c) and "Hapus kata" with a second step to confirm.
+ * from, its meanings from the cache ("Cari arti" asks the dictionaries for the missing ones),
+ * "Buka di browser" and "Hapus kata" with a second step to confirm.
  */
 export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose }: WordCardProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -57,7 +60,12 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
     [opener],
   );
 
-  useLayoutEffect(() => {
+  // Meanings kept from earlier lookups show at once; the dictionaries are asked on "Cari arti".
+  const meaning = useMeaning(word.word, word.lang === "und" ? null : word.lang, { auto: false });
+  const [asked, setAsked] = useState(false);
+  const searching = asked && meaning.busy;
+
+  const place = useCallback(() => {
     const el = ref.current;
     if (!el) return;
     const { left, top } = placePopup(
@@ -65,8 +73,17 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
       { width: el.offsetWidth, height: el.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
     );
-    setStyle({ left, top });
-  }, [anchor, confirming, error, noteStatus]);
+    setStyle((old) => (old.left === left && old.top === top && old.visibility !== "hidden" ? old : { left, top }));
+  }, [anchor]);
+  useLayoutEffect(place, [place, confirming, error, noteStatus]);
+  // Meanings come in after the card is placed: placed again when its size changes.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [place]);
 
   const close = () => {
     void flush();
@@ -97,7 +114,7 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
         if (confirming) setConfirming(false);
         else close();
       }}
-      className="fixed z-40 flex w-[22rem] max-w-[calc(100vw-16px)] flex-col gap-3 rounded-lg border border-line bg-panel p-3 text-ink shadow-lg"
+      className="fixed z-40 flex max-h-[calc(100vh-16px)] w-[22rem] max-w-[calc(100vw-16px)] flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-panel p-3 text-ink shadow-lg"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
@@ -149,6 +166,8 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
         </span>
       </div>
 
+      {meaning.slots.length > 0 && <FullMeaning slots={meaning.slots} online={meaning.online} />}
+
       {error && (
         <p role="alert" className="text-caption text-red-600">
           {error}
@@ -180,15 +199,31 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-          <span className="flex items-center gap-2">
-            <button type="button" disabled className={`${smallButton} cursor-not-allowed border border-line text-muted`} aria-describedby="word-card-soon">
-              Cari arti
-            </button>
-            <span id="word-card-soon" className="text-caption text-muted">
-              Segera hadir
-            </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {(meaning.searchable || searching) && (
+              <>
+                <button
+                  type="button"
+                  disabled={!meaning.online || searching}
+                  onClick={() => {
+                    setAsked(true);
+                    meaning.search();
+                  }}
+                  aria-describedby={meaning.online ? undefined : "word-card-offline"}
+                  className={`${smallButton} border border-line hover:bg-app disabled:cursor-not-allowed disabled:text-muted`}
+                >
+                  {searching ? "Mencari…" : "Cari arti"}
+                </button>
+                {!meaning.online && (
+                  <span id="word-card-offline" className="text-caption text-muted">
+                    Butuh internet
+                  </span>
+                )}
+              </>
+            )}
+            {word.lang !== "und" && <BrowserButton word={word.word} lang={word.lang} />}
           </span>
-          <button type="button" onClick={() => setConfirming(true)} className={`${smallButton} text-ink hover:bg-app`}>
+          <button type="button" onClick={() => setConfirming(true)} className={`${smallButton} shrink-0 whitespace-nowrap text-ink hover:bg-app`}>
             <IconTrash width={16} height={16} />
             Hapus kata
           </button>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ThemeId } from "../settings/reading/themes";
 import {
   HIGHLIGHT_COLOR_LABELS,
@@ -35,6 +35,8 @@ interface SelectionPopupProps {
   onCopy(): Promise<void>;
   /** "Hapus", for an existing highlight. */
   onDelete?(): void;
+  /** ARTI (Vocab): the meaning of 1–4 selected words, shown above the buttons. */
+  meaning?: ReactNode;
 }
 
 const textButton =
@@ -59,12 +61,13 @@ export function SelectionPopup({
   onSaveWord,
   onCopy,
   onDelete,
+  meaning,
 }: SelectionPopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden", left: 0, top: 0 });
   const [copied, setCopied] = useState(false);
 
-  useLayoutEffect(() => {
+  const place = useCallback(() => {
     const el = ref.current;
     if (!el) return;
     const { left, top } = placePopup(
@@ -72,8 +75,17 @@ export function SelectionPopup({
       { width: el.offsetWidth, height: el.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
     );
-    setStyle({ left, top });
-  }, [anchor, error, copied, canHighlight]);
+    setStyle((old) => (old.left === left && old.top === top && old.visibility !== "hidden" ? old : { left, top }));
+  }, [anchor]);
+  useLayoutEffect(place, [place, error, copied, canHighlight]);
+  // The meaning can open up ("Selengkapnya"): placed again when the popup changes size.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [place]);
 
   const showSaveWord = !!onSaveWord && countWords(text) <= SAVE_WORD_MAX_WORDS;
 
@@ -86,8 +98,17 @@ export function SelectionPopup({
       style={style}
       // Pressing a button must not clear the selection on the page or move the focus.
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-40 flex flex-col gap-1 rounded-lg border border-line bg-panel p-1.5 text-ink shadow-lg"
+      className={
+        "fixed z-40 flex flex-col gap-1 rounded-lg border border-line bg-panel p-1.5 text-ink shadow-lg " +
+        (meaning ? "min-w-80 max-w-[calc(100vw-16px)]" : "")
+      }
     >
+      {meaning && (
+        <>
+          {meaning}
+          <span className="h-px bg-line" aria-hidden="true" />
+        </>
+      )}
       <div className="flex items-center gap-1">
         {canHighlight && (
           <>

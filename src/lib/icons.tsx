@@ -188,3 +188,17 @@ export const IconNote = (p: IconProps) => (
     <path d="M8 9h8M8 13h5" />
   </svg>
 );
+
+export const IconVolume = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="M11 5 6 9H3v6h3l5 4z" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+  </svg>
+);
+
+export const IconExternal = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="M14 4h6v6M20 4l-9 9" />
+    <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </svg>
+);

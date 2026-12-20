@@ -74,6 +74,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0005_vocab.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "dictionary_cache",
+            sql: include_str!("../migrations/0006_dictionary_cache.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

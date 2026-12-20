@@ -44,10 +44,11 @@ import { useSetting } from "../../lib/settings";
 import { countWords } from "../highlights/popupPlacement";
 import { SAVE_WORD_MAX_WORDS } from "../highlights/SelectionPopup";
 import { useVocab, type SaveOutcome, type WordTarget } from "../vocab/useVocab";
-import { useVocabUnderline } from "../vocab/vocabSettings";
+import { useMeaningOnSelect, useVocabUnderline } from "../vocab/vocabSettings";
+import { MeaningPanel } from "../vocab/MeaningPanel";
 import { useWordCard } from "../vocab/useWordCard";
 import { WordCard } from "../vocab/WordCard";
-import { bookLang } from "../vocab/words";
+import { bookLang, normalizeWord } from "../vocab/words";
 
 interface ReaderPageProps {
   /** Library record; `file_path` is the single source the reader opens from. */
@@ -240,6 +241,15 @@ export function ReaderPage({
   const { card: wordCard, open: openWordCard, close: closeWordCard } = useWordCard(reader);
   const vocab = useVocab(reader, record.id, lang, settings.theme, underlineWords, openWordCard);
   const cardWord = wordCard ? vocab.words.find((w) => w.id === wordCard.vocabId) : undefined;
+  // ARTI in the popup of 1–4 selected words or of a clicked highlight that short (setting, on by
+  // default): its meaning, without saving it first.
+  const [meaningOnSelect] = useMeaningOnSelect();
+  const meaningFor = (text: string) => {
+    if (!meaningOnSelect || !lang || countWords(text) > SAVE_WORD_MAX_WORDS) return undefined;
+    const word = normalizeWord(text, lang);
+    if (!word) return undefined;
+    return <MeaningPanel text={text} lang={lang} saved={vocab.words.find((w) => w.word === word)} />;
+  };
   // Selecting text (e.g. a double click inside a highlight) takes over from a clicked highlight
   // or word.
   useEffect(() => {
@@ -520,6 +530,7 @@ export function ReaderPage({
           onNote={() => void highlightSelection(lastColor, true)}
           onSaveWord={saveSelectedWord}
           onCopy={() => copyText(selection.id, selection.text, dismissSelection)}
+          meaning={meaningFor(selection.text)}
         />
       )}
 
@@ -544,6 +555,7 @@ export function ReaderPage({
           onSaveWord={saveHighlightWord}
           onCopy={() => copyText(-activeRow.id, activeRow.text, closeActiveHighlight)}
           onDelete={() => void editHighlight(() => removeHighlight(activeRow), "Highlight gagal dihapus. Coba lagi.")}
+          meaning={meaningFor(activeRow.text)}
         />
       )}
 

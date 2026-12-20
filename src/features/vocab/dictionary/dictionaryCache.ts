@@ -1,0 +1,71 @@
+import { getDb } from "../../../lib/db";
+import type { DictPayload, DictSource } from "./types";
+
+/** A "not found" is asked again after this long (CLAUDE.md: 7 days). */
+export const NOT_FOUND_RETRY_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Version of the payload shape; rows of another version are looked up again. */
+export const PAYLOAD_VERSION = 1;
+
+export interface CacheKey {
+  word: string;
+  lang: string;
+  target_lang: string;
+  source: DictSource;
+}
+
+export type CachedResult =
+  | { status: "found"; payload: DictPayload; fetchedAt: number }
+  | { status: "not_found"; fetchedAt: number };
+
+interface Row {
+  status: string;
+  payload_json: string | null;
+  fetched_at: string;
+}
+
+/** A row as a result; null when it is unreadable or of another payload version. */
+export function rowToResult(row: Row): CachedResult | null {
+  const fetchedAt = Date.parse(row.fetched_at);
+  if (!Number.isFinite(fetchedAt)) return null;
+  if (row.status === "not_found") return { status: "not_found", fetchedAt };
+  if (row.status !== "found" || !row.payload_json) return null;
+  try {
+    const parsed = JSON.parse(row.payload_json) as { v?: number; payload?: DictPayload };
+    return parsed.v === PAYLOAD_VERSION && parsed.payload ? { status: "found", payload: parsed.payload, fetchedAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a cached result is still good: found ones always, "not found" for 7 days. */
+export function isFresh(result: CachedResult, now: number): boolean {
+  return result.status === "found" || now - result.fetchedAt < NOT_FOUND_RETRY_MS;
+}
+
+export async function getCached(key: CacheKey): Promise<CachedResult | null> {
+  const db = await getDb();
+  const rows = await db.select<Row[]>(
+    `SELECT status, payload_json, fetched_at FROM dictionary_cache
+     WHERE word = $1 AND lang = $2 AND target_lang = $3 AND source = $4`,
+    [key.word, key.lang, key.target_lang, key.source],
+  );
+  return rows[0] ? rowToResult(rows[0]) : null;
+}
+
+export async function putCached(
+  key: CacheKey,
+  result: { status: "found"; payload: DictPayload } | { status: "not_found" },
+): Promise<void> {
+  const db = await getDb();
+  const json = result.status === "found" ? JSON.stringify({ v: PAYLOAD_VERSION, payload: result.payload }) : null;
+  await db.execute(
+    `INSERT INTO dictionary_cache (word, lang, target_lang, source, status, payload_json)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (word, lang, target_lang, source) DO UPDATE SET
+       status = excluded.status,
+       payload_json = excluded.payload_json,
+       fetched_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+    [key.word, key.lang, key.target_lang, key.source, result.status, json],
+  );
+}
