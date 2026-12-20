@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { bookmarkLabel, bookmarksOnPage, byPosition, firstCharRange, pageBounds, snippetOf } from "./bookmarks";
+import { bookmarkLabel, bookmarkNotice, bookmarksOnPage, byPosition, firstCharRange, pageBounds, snippetOf } from "./bookmarks";
 
 describe("bookmark labels", () => {
   it("joins the chapter and the first words of the page", () => {
@@ -65,5 +65,14 @@ describe("firstCharRange", () => {
     const page = document.createRange();
     page.selectNodeContents(document.body);
     expect(firstCharRange(page)).toBeNull();
+  });
+});
+
+describe("bookmark notices", () => {
+  it("names the marks still on the page after one is taken away", () => {
+    expect(bookmarkNotice({ kind: "added" })).toBe("Halaman ditandai");
+    expect(bookmarkNotice({ kind: "removed", remaining: 0 })).toBe("Tanda halaman dihapus");
+    expect(bookmarkNotice({ kind: "removed", remaining: 1 })).toBe("Tanda halaman dihapus · 1 lagi di halaman ini");
+    expect(bookmarkNotice({ kind: "removed", remaining: 2 })).toBe("Tanda halaman dihapus · 2 lagi di halaman ini");
   });
 });

@@ -21,6 +21,7 @@ import { BookmarkList } from "./BookmarkList";
 import { isSidebarTab, ReaderSidebar, SIDEBAR_ID, type SidebarTab } from "./ReaderSidebar";
 import { SIDEBAR_BUTTON_ID } from "./ReaderToolbar";
 import { useBookmarks } from "./useBookmarks";
+import { bookmarkNotice } from "./bookmarks";
 import { HighlightList } from "../highlights/HighlightList";
 import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
 import { CHROME_ATTR, useAutoHideChrome } from "./useAutoHideChrome";
@@ -132,7 +133,7 @@ export function ReaderPage({
   const toggleBookmark = async () => {
     try {
       const result = await toggleBookmarkHere();
-      if (result) setNotice({ id: Date.now(), text: result === "added" ? "Halaman ditandai" : "Tanda halaman dihapus" });
+      if (result) setNotice({ id: Date.now(), text: bookmarkNotice(result) });
     } catch (err) {
       console.error(err);
       setNotice({ id: Date.now(), text: "Bookmark gagal disimpan. Coba lagi." });

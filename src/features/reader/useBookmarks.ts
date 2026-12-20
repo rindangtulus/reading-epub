@@ -1,7 +1,7 @@
 import type { RelocateDetail, View } from "foliate-js/view.js";
 import { collapse } from "foliate-js/epubcfi.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { bookmarkLabel, bookmarksOnPage, byPosition, firstCharRange } from "./bookmarks";
+import { bookmarkLabel, bookmarksOnPage, byPosition, firstCharRange, type BookmarkToggle } from "./bookmarks";
 import { addBookmark, deleteBookmarks, listBookmarks, type Bookmark } from "./bookmarksRepo";
 
 /**
@@ -34,16 +34,22 @@ export function useBookmarks(bookId: number, location: RelocateDetail | null, ge
   const cfi = location?.cfi ?? null;
   const onPage = useMemo(() => (cfi ? bookmarksOnPage(bookmarks, cfi) : []), [bookmarks, cfi]);
 
-  /** "added" or "removed"; null when there is no page to mark (yet), or a toggle is running. */
-  const toggle = useCallback(async (): Promise<"added" | "removed" | null> => {
+  /**
+   * Marks the page, or takes away ONE mark on it: the one nearest the page's start (after a
+   * change of layout a page can hold several). Null when there is no page to mark (yet), or a
+   * toggle is running.
+   */
+  const toggle = useCallback(async (): Promise<BookmarkToggle | null> => {
     if (!location?.cfi || busy.current) return null;
     busy.current = true;
     try {
+      // In reading order, so the first is the nearest to the page's start.
       const here = bookmarksOnPage(list.current, location.cfi);
       if (here.length) {
-        await deleteBookmarks(here.map((b) => b.id));
-        replace(list.current.filter((b) => !here.includes(b)));
-        return "removed";
+        const first = here[0];
+        await deleteBookmarks([first.id]);
+        replace(list.current.filter((b) => b.id !== first.id));
+        return { kind: "removed", remaining: here.length - 1 };
       }
       // The page's first letter; the start of its range when there is none (no text).
       const view = getView();
@@ -56,7 +62,7 @@ export function useBookmarks(bookId: number, location: RelocateDetail | null, ge
         label: bookmarkLabel(location.tocItem?.label, location.range?.toString() ?? ""),
       });
       replace([...list.current.filter((b) => b.id !== saved.id), saved]);
-      return "added";
+      return { kind: "added" };
     } finally {
       busy.current = false;
     }

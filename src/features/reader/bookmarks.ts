@@ -26,6 +26,15 @@ export function bookmarkLabel(chapter: string | null | undefined, pageText: stri
   return title || snippet || "Halaman tanpa teks";
 }
 
+/** What Ctrl/Cmd+B or the ribbon did: marked the page, or took one mark away from it. */
+export type BookmarkToggle = { kind: "added" } | { kind: "removed"; remaining: number };
+
+/** The short notice after a toggle; it names the marks still on the page. */
+export function bookmarkNotice(result: BookmarkToggle): string {
+  if (result.kind === "added") return "Halaman ditandai";
+  return result.remaining > 0 ? `Tanda halaman dihapus · ${result.remaining} lagi di halaman ini` : "Tanda halaman dihapus";
+}
+
 /** Start and end of the page on screen, from the range CFI foliate-js reports for it. */
 export function pageBounds(rangeCfi: string): { start: string; end: string } {
   return { start: collapse(rangeCfi), end: collapse(rangeCfi, true) };
