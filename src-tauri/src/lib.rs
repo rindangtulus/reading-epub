@@ -235,7 +235,8 @@ pub fn run() {
         save_cover,
         delete_cover,
         finish_close,
-        export::export_markdown
+        export::export_markdown,
+        export::export_csv
     ]);
     #[cfg(feature = "test-hooks")]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -244,7 +245,9 @@ pub fn run() {
         delete_cover,
         finish_close,
         export::export_markdown,
-        test_hooks::test_import_paths
+        export::export_csv,
+        test_hooks::test_import_paths,
+        test_hooks::test_export_csv
     ]);
 
     builder

@@ -77,6 +77,8 @@ export interface AnnotationCounts {
   /** Highlights with a note. */
   notes: number;
   bookmarks: number;
+  /** Saved Vocab words with a context in the book. */
+  vocab: number;
 }
 
 export async function countAnnotations(bookId: number): Promise<AnnotationCounts> {
@@ -85,9 +87,15 @@ export async function countAnnotations(bookId: number): Promise<AnnotationCounts
     `SELECT
        (SELECT COUNT(*) FROM highlights WHERE book_id = $1) AS highlights,
        (SELECT COUNT(*) FROM highlights WHERE book_id = $1 AND TRIM(COALESCE(note, '')) <> '') AS notes,
-       (SELECT COUNT(*) FROM bookmarks WHERE book_id = $1) AS bookmarks`,
+       (SELECT COUNT(*) FROM bookmarks WHERE book_id = $1) AS bookmarks,
+       (SELECT COUNT(DISTINCT vocab_id) FROM vocab_contexts WHERE book_id = $1) AS vocab`,
     [bookId],
   );
   const r = rows[0];
-  return { highlights: Number(r?.highlights ?? 0), notes: Number(r?.notes ?? 0), bookmarks: Number(r?.bookmarks ?? 0) };
+  return {
+    highlights: Number(r?.highlights ?? 0),
+    notes: Number(r?.notes ?? 0),
+    bookmarks: Number(r?.bookmarks ?? 0),
+    vocab: Number(r?.vocab ?? 0),
+  };
 }

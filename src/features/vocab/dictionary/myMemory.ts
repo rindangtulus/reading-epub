@@ -29,9 +29,20 @@ export function quotaRetryAt(text: string, now: number): number | undefined {
   return now + seconds * 1000;
 }
 
-/** Tidied text; a translation of a word loses the full stop a sentence memory gave it ("terjatuh."). */
-const clean = (t: unknown) =>
-  typeof t === "string" ? decodeEntities(t).replace(/\s+/gu, " ").trim().replace(/(?<=\p{L})[.!?。]+$/u, "") : "";
+const STOP = /(?<=\p{L})[.!?。]+$/u;
+
+/**
+ * Tidied text. A translation of a word loses the full stop a sentence memory gave it
+ * ("terjatuh."); a sentence (which has one itself) keeps it.
+ */
+const cleanFor = (source: string) => {
+  const keepStop = /[.!?。…"”’)]$/u.test(source.trim());
+  return (t: unknown) => {
+    if (typeof t !== "string") return "";
+    const text = decodeEntities(t).replace(/\s+/gu, " ").trim();
+    return keepStop ? text : text.replace(STOP, "");
+  };
+};
 const same = (a: string, b: string) =>
   a.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") === b.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
@@ -49,6 +60,7 @@ export type MyMemoryOutcome = { status: "found"; payload: TranslationPayload } |
 export function parseMyMemory(json: unknown, word: string, now = Date.now()): MyMemoryOutcome {
   const o = (json && typeof json === "object" ? json : {}) as Record<string, unknown>;
   const data = (o.responseData && typeof o.responseData === "object" ? o.responseData : {}) as Record<string, unknown>;
+  const clean = cleanFor(word);
   const mainText = caseLike(clean(data.translatedText), word);
   const status = Number(o.responseStatus);
   const details = typeof o.responseDetails === "string" ? o.responseDetails : "";

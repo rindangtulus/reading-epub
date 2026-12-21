@@ -14,8 +14,11 @@ export interface ShortcutEntry {
   label: string;
   /** Alternatives, shown as "A / B". */
   combos: readonly ShortcutCombo[];
-  /** What the Reader does (useReaderKeys); "import" is the app-wide Ctrl/⌘ + O. */
-  action: keyof ReaderKeyHandlers | "import";
+  /**
+   * What the Reader does (useReaderKeys); "import" and "vocab" are the app-wide Ctrl/⌘ + O and
+   * Ctrl/⌘ + Shift + V.
+   */
+  action: keyof ReaderKeyHandlers | "import" | "vocab";
 }
 
 /**
@@ -74,6 +77,11 @@ export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
     action: "onEscape",
   },
   { label: "Impor buku", combos: [{ keys: [MOD, "O"], event: { key: "o", ctrlKey: true } }], action: "import" },
+  {
+    label: "Buka halaman Vocab",
+    combos: [{ keys: [MOD, "Shift", "V"], event: { key: "V", ctrlKey: true, shiftKey: true } }],
+    action: "vocab",
+  },
 ];
 
 /** The key caps of a combination on this platform: Ctrl, or ⌘ on a Mac. */

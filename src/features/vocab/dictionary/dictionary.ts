@@ -27,6 +27,16 @@ const audioMissing = new Set<string>();
 export const AUDIO_MISSING = "Audio tidak tersedia.";
 
 /**
+ * Whether the dictionary's pronunciation at `url` can be played: allowed, not found missing, and
+ * downloaded already or the app is online.
+ */
+export function canPlayAudio(url: string | undefined): boolean {
+  const allowed = url ? allowedAudioUrl(url) : undefined;
+  if (!allowed || audioMissing.has(allowed)) return false;
+  return audioBlobs.has(allowed) || isOnline();
+}
+
+/**
  * Plays a pronunciation: downloaded through tauri-plugin-http (only from the allowlist) as a
  * blob, then played from a blob: URL (the CSP allows media from blob: only). One that is missing
  * is not asked for again in this session.

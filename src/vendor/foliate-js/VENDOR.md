@@ -71,6 +71,14 @@ Modul MOBI/FB2/CBZ dibiarkan untuk kemungkinan dukungan format lain nanti.
     `hitTest` foliate-js tidak dipakai untuk kata.
   - Saat update, cek bahwa `getContents()` masih memberi `overlayer` dan `Overlayer` masih punya
     `add`/`remove`/`redraw`.
+- **Alasan perpindahan posisi** (Fase 5c, `useFoliateView.ts`): event `relocate` dari `View`
+  tidak membawa `reason`. Mode intip (Reader dibuka dari konteks Vocab) perlu tahu apakah user
+  membalik halaman (`page`/`scroll`/`snap`) atau melompat (`navigation`). Karena itu ada listener
+  kedua langsung di `view.renderer`, dipasang setelah `view.open()`. Listener itu berjalan
+  setelah listener `View` dalam dispatch yang sama, lalu menambahkan `reason` ke lokasi.
+  Relocate selama proses buka ditandai `opening` saat event terjadi. Saat update, cek bahwa
+  paginator/fixed-layout masih mengirim `{ reason }` di `relocate` dan `View` masih memasang
+  listenernya sendiri di `open()` sebelum listener ini.
 
 ## Cara update
 

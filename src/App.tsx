@@ -6,6 +6,8 @@ import { useLibrary } from "./features/library/useLibrary";
 import { ReaderPage } from "./features/reader/ReaderPage";
 import type { SidebarTab } from "./features/reader/ReaderSidebar";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { useAutoFetch } from "./features/vocab/dictionary/useAutoFetch";
+import type { VocabContext } from "./features/vocab/vocabRepo";
 import { VocabPage } from "./features/vocab/VocabPage";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 
@@ -13,17 +15,46 @@ export default function App() {
   const [page, setPage] = useState<AppPage>("library");
   /**
    * The book open in the Reader (null when closed); `fromStart` ignores the saved position, `tab`
-   * opens the sidebar on that tab.
+   * opens the sidebar on that tab, `at` shows a place without moving the saved position, `from`
+   * is the page the back button returns to.
    */
-  const [reading, setReading] = useState<{ book: BookSummary; fromStart: boolean; tab?: SidebarTab } | null>(null);
+  const [reading, setReading] = useState<{
+    book: BookSummary;
+    fromStart: boolean;
+    tab?: SidebarTab;
+    at?: string;
+    from: AppPage;
+  } | null>(null);
   const readerBook = reading?.book ?? null;
   const library = useLibrary();
-  const { importForReading, relocate, setMissing, markOpened, updatePosition } = library;
+  const { books, importForReading, relocate, setMissing, markOpened, updatePosition } = library;
   const openBook = useCallback(
-    (book: BookSummary, options?: { fromStart?: boolean; tab?: SidebarTab }) =>
-      setReading({ book, fromStart: options?.fromStart ?? false, tab: options?.tab }),
+    (book: BookSummary, options?: { fromStart?: boolean; tab?: SidebarTab; at?: string; from?: AppPage }) =>
+      setReading({
+        book,
+        fromStart: options?.fromStart ?? false,
+        tab: options?.tab,
+        at: options?.at,
+        from: options?.from ?? "library",
+      }),
     [],
   );
+  // Detail Buku → "N kata Vocab": the Vocab page filtered on that book.
+  const [vocabFilter, setVocabFilter] = useState<{ bookId: number | null; nonce: number }>({ bookId: null, nonce: 0 });
+  const openVocab = useCallback((bookId: number | null) => {
+    setVocabFilter((f) => ({ bookId, nonce: f.nonce + 1 }));
+    setPage("vocab");
+  }, []);
+  // A word's context in Vocab: the Reader at that place; back goes to Vocab.
+  const openContext = useCallback(
+    (context: VocabContext) => {
+      const book = books.find((b) => b.id === context.book_id);
+      if (book) openBook(book, { at: context.cfi, from: "vocab" });
+    },
+    [books, openBook],
+  );
+
+  useAutoFetch();
 
   // Ctrl/Cmd+O: import one file into the Library, then open it.
   const importAndRead = useCallback(async () => {
@@ -32,7 +63,14 @@ export default function App() {
     else setPage("library"); // show the import error, if any
   }, [importForReading, openBook]);
 
-  useGlobalShortcuts({ onImport: () => void importAndRead() });
+  useGlobalShortcuts({
+    onImport: () => void importAndRead(),
+    // Ctrl/Cmd+Shift+V: the Vocab page, from anywhere (the Reader closes; its position is saved).
+    onOpenVocab: () => {
+      setReading(null);
+      setPage("vocab");
+    },
+  });
 
   const readerOpen = readerBook != null;
 
@@ -43,9 +81,16 @@ export default function App() {
         <AppNav current={page} onNavigate={setPage} />
         <main className="min-w-0 flex-1">
           {page === "library" && (
-            <LibraryPage library={library} onOpenBook={openBook} covered={readerOpen} />
+            <LibraryPage library={library} onOpenBook={openBook} onOpenVocab={openVocab} covered={readerOpen} />
           )}
-          {page === "vocab" && <VocabPage />}
+          {page === "vocab" && (
+            <VocabPage
+              bookFilter={vocabFilter.bookId}
+              filterNonce={vocabFilter.nonce}
+              covered={readerOpen}
+              onOpenContext={openContext}
+            />
+          )}
           {page === "settings" && <SettingsPage />}
         </main>
       </div>
@@ -57,16 +102,19 @@ export default function App() {
             record={readerBook}
             fromStart={reading?.fromStart ?? false}
             initialTab={reading?.tab}
+            at={reading?.at}
+            backLabel={reading?.from === "vocab" ? "Vocab" : "Library"}
             onBack={() => {
               setReading(null);
-              setPage("library");
+              setPage(reading?.from === "vocab" ? "vocab" : "library");
             }}
             onPositionSaved={(position) => updatePosition(readerBook.id, position)}
             onOpened={() => markOpened(readerBook.id)}
             onFileStatus={(isMissing) => setMissing(readerBook.id, isMissing)}
             onRelocate={() => {
+              const from = reading?.from;
               void relocate(readerBook).then((updated) => {
-                if (updated) openBook(updated);
+                if (updated) openBook(updated, { from });
               });
             }}
           />

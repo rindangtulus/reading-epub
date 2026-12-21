@@ -1,0 +1,138 @@
+import { useEffect, useId, useState } from "react";
+import { IconTrash } from "../../lib/icons";
+import { normalizeNote } from "../highlights/highlightsRepo";
+import { useDebouncedSave, type SaveStatus } from "../highlights/useDebouncedSave";
+import { BrowserButton } from "./dictionary/MeaningView";
+import type { useMeaning } from "./dictionary/useMeaning";
+
+/** Time after the last key press before "Catatanku" is saved (ms). */
+export const WORD_NOTE_SAVE_DELAY = 300;
+
+const NOTE_STATUS: Readonly<Record<SaveStatus, string>> = {
+  idle: "",
+  pending: "",
+  saving: "Menyimpan…",
+  saved: "Tersimpan",
+  error: "Catatan gagal disimpan. Coba lagi.",
+};
+
+export const wordButton =
+  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-body font-medium transition-colors " +
+  "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+
+/**
+ * "Catatanku" (the single `vocab.user_note`, CLAUDE.md "Data"): saved by itself while typing.
+ * `flushRef` gets a function that saves at once (before the view closes).
+ */
+export function NoteField({
+  note,
+  onSave,
+  aside,
+  rows = 3,
+  flushRef,
+}: {
+  note: string | null;
+  onSave(note: string | null): Promise<void>;
+  /** Shown left of the save status (the word card's "N konteks"). */
+  aside?: React.ReactNode;
+  rows?: number;
+  flushRef?: React.RefObject<(() => Promise<void>) | null>;
+}) {
+  const [text, setText] = useState(note ?? "");
+  const { status, flush } = useDebouncedSave(normalizeNote(text), onSave, WORD_NOTE_SAVE_DELAY);
+  useEffect(() => {
+    if (!flushRef) return;
+    flushRef.current = flush;
+    return () => {
+      flushRef.current = null; // the hook itself saves what is pending when it unmounts
+    };
+  }, [flush, flushRef]);
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-col gap-1">
+        <span className="text-caption font-medium text-muted">Catatanku</span>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={rows}
+          placeholder="Tulis arti atau catatan…"
+          className="w-full resize-y rounded-md border border-line bg-app px-2.5 py-2 text-body text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent"
+        />
+      </label>
+      <div className="flex min-h-5 items-center justify-between gap-2 text-caption text-muted">
+        <span className="tabular-nums">{aside}</span>
+        <span role={status === "error" ? "alert" : "status"} className={status === "error" ? "text-red-600" : ""}>
+          {NOTE_STATUS[status]}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** "Cari arti" (disabled offline, "Butuh internet") and "Buka di browser". */
+export function MeaningActions({ word, lang, meaning }: { word: string; lang: string; meaning: ReturnType<typeof useMeaning> }) {
+  const [asked, setAsked] = useState(false);
+  const searching = asked && meaning.busy;
+  const offlineId = useId();
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      {(meaning.searchable || searching) && (
+        <>
+          <button
+            type="button"
+            disabled={!meaning.online || searching}
+            onClick={() => {
+              setAsked(true);
+              meaning.search();
+            }}
+            aria-describedby={meaning.online ? undefined : offlineId}
+            className={`${wordButton} border border-line hover:bg-app disabled:cursor-not-allowed disabled:text-muted`}
+          >
+            {searching ? "Mencari…" : "Cari arti"}
+          </button>
+          {!meaning.online && (
+            <span id={offlineId} className="text-caption text-muted">
+              Butuh internet
+            </span>
+          )}
+        </>
+      )}
+      {lang !== "und" && <BrowserButton word={word} lang={lang} />}
+    </span>
+  );
+}
+
+/** "Hapus kata" with a second step to confirm (Esc / "Batal" go back). */
+export function DeleteWord({
+  contexts,
+  confirming,
+  onConfirming,
+  onDelete,
+}: {
+  contexts: number;
+  confirming: boolean;
+  onConfirming(on: boolean): void;
+  onDelete(): void;
+}) {
+  if (!confirming) {
+    return (
+      <button type="button" onClick={() => onConfirming(true)} className={`${wordButton} shrink-0 whitespace-nowrap text-ink hover:bg-app`}>
+        <IconTrash width={16} height={16} />
+        Hapus kata
+      </button>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line bg-app p-2.5">
+      <p className="text-body">Hapus kata ini beserta {contexts} konteks dan catatannya dari semua buku?</p>
+      <div className="flex justify-end gap-2">
+        <button type="button" autoFocus onClick={() => onConfirming(false)} className={`${wordButton} border border-line hover:bg-panel`}>
+          Batal
+        </button>
+        <button type="button" onClick={onDelete} className={`${wordButton} bg-red-700 text-white hover:bg-red-800`}>
+          Hapus
+        </button>
+      </div>
+    </div>
+  );
+}

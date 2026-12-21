@@ -5,6 +5,8 @@ import type { MeaningLanguages } from "./dictionary/types";
 export const VOCAB_UNDERLINE_KEY = "vocab.underline";
 /** Setting "Arti saat menyeleksi kata". */
 export const MEANING_ON_SELECT_KEY = "vocab.meaningOnSelect";
+/** Setting "Ambil arti otomatis saat online". */
+export const AUTO_FETCH_KEY = "vocab.autoFetch";
 /** Setting "Bahasa arti". */
 export const MEANING_LANGUAGES_KEY = "vocab.meaningLanguages";
 
@@ -30,4 +32,9 @@ export function useMeaningOnSelect() {
 /** Which meanings are shown: Indonesian and English (default), or one of them. */
 export function useMeaningLanguages() {
   return useSetting<MeaningLanguages>(MEANING_LANGUAGES_KEY, "both", isMeaningLanguages);
+}
+
+/** Whether saved words without a meaning get one by themselves when online (default off). */
+export function useAutoFetchSetting() {
+  return useSetting(AUTO_FETCH_KEY, false, isBoolean);
 }

@@ -3,6 +3,8 @@ import { isMacPlatform } from "./shortcutGuide";
 import { CHROME_ATTR } from "./useAutoHideChrome";
 
 interface ReaderToolbarProps {
+  /** Where the back button goes: "Library" or "Vocab" (the page the Reader was opened from). */
+  backLabel: string;
   title: string;
   author: string;
   /** Full path of the EPUB on disk, shown as a tooltip on the title. */
@@ -33,6 +35,7 @@ const iconButton =
   "disabled:pointer-events-none disabled:opacity-40";
 
 export function ReaderToolbar({
+  backLabel,
   title,
   author,
   bookPath,
@@ -63,8 +66,8 @@ export function ReaderToolbar({
         type="button"
         className={iconButton}
         onClick={onBack}
-        aria-label="Kembali ke Library"
-        title="Kembali ke Library"
+        aria-label={`Kembali ke ${backLabel}`}
+        title={`Kembali ke ${backLabel}`}
       >
         <IconArrowLeft />
       </button>

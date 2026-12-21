@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IconExternal, IconVolume } from "../../../lib/icons";
-import { AUDIO_MISSING, playPronunciation } from "./dictionary";
+import { AUDIO_MISSING, canPlayAudio, playPronunciation } from "./dictionary";
+import { useOnline } from "./network";
+import { speakLocally, useLocalVoice } from "./speech";
 import { LookupError } from "./types";
 import type { SlotState } from "./lookup";
 import { browserDictionaryName, browserDictionaryUrl } from "./sources";
@@ -35,31 +37,59 @@ export function LangLabel({ label }: { label: string }) {
   );
 }
 
-/** Plays a pronunciation (downloaded on the first press, through tauri-plugin-http). */
-export function AudioButton({ url, online }: { url: string; online: boolean }) {
-  const [state, setState] = useState<"idle" | "loading" | "error" | "missing">("idle");
+/** The dictionary's pronunciation among the meanings, if any. */
+export function audioOf(slots: readonly MeaningSlot[]): string | undefined {
+  for (const { state } of slots) if (state.status === "found" && state.payload.kind === "definitions" && state.payload.audio) return state.payload.audio;
+  return undefined;
+}
+
+/**
+ * "Dengarkan": the dictionary's pronunciation when there is one that plays, else (missing,
+ * broken or offline) the computer's own voice for the language (CLAUDE.md "Pengucapan
+ * cadangan"). Neither: no button.
+ */
+export function PronounceButton({ word, lang, audio }: { word: string; lang: string; audio?: string }) {
+  useOnline(); // re-checked when the app goes online or offline
+  const hasVoice = useLocalVoice(lang === "und" ? null : lang);
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  // Re-rendered when the dictionary's audio turns out missing (the button may go away).
+  const [, setChecked] = useState(0);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  const dictionaryAudio = canPlayAudio(audio);
+  if (!dictionaryAudio && !hasVoice) return null;
+
+  const play = async (signal: AbortSignal) => {
+    if (dictionaryAudio && audio) {
+      try {
+        await playPronunciation(audio, signal);
+        return;
+      } catch (err) {
+        if (signal.aborted) throw err;
+        setChecked((n) => n + 1);
+        if (!hasVoice) throw err;
+      }
+    }
+    await speakLocally(word, lang);
+  };
+
   return (
     <button
       type="button"
       className={smallButton}
-      disabled={state === "loading" || state === "missing"}
-      aria-label={state === "missing" ? "Audio pengucapan tidak tersedia" : "Dengarkan pengucapan"}
-      title={
-        state === "missing" ? AUDIO_MISSING : state === "error" ? (online ? "Audio gagal diputar" : "Butuh internet") : "Dengarkan pengucapan"
-      }
+      disabled={state === "busy"}
+      aria-label={`Dengarkan pengucapan "${word}"`}
+      title={state === "error" ? "Pengucapan gagal diputar" : dictionaryAudio ? "Dengarkan pengucapan" : "Dengarkan pengucapan (suara perangkat)"}
       onClick={() => {
         controller.current?.abort();
         const c = new AbortController();
         controller.current = c;
-        setState("loading");
-        playPronunciation(url, c.signal).then(
+        setState("busy");
+        play(c.signal).then(
           () => !c.signal.aborted && setState("idle"),
           (err: unknown) => {
             if (c.signal.aborted) return;
-            if (err instanceof LookupError && err.message === AUDIO_MISSING) return setState("missing");
-            console.error(err);
+            if (!(err instanceof LookupError && err.message === AUDIO_MISSING)) console.error(err);
             setState("error");
           },
         );
@@ -136,7 +166,7 @@ export function hasMore(slots: readonly MeaningSlot[]): boolean {
  * found or a message), so the popup doesn't jump while it fills in. When every row has the same
  * message, it is said once.
  */
-export function CompactMeaning({ slots, online }: { slots: readonly MeaningSlot[]; online: boolean }) {
+export function CompactMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
   const totalLines = slots.reduce((n, m) => n + rowLines(m), 0);
   const shared = slots.length > 1 ? sharedStatus(slots) : null;
   if (shared) {
@@ -167,7 +197,6 @@ export function CompactMeaning({ slots, online }: { slots: readonly MeaningSlot[
               <span className="flex h-5 items-center gap-1.5 text-caption text-muted">
                 {d && <em>{d.pos}</em>}
                 {s.payload.phonetic && <span className="truncate">{s.payload.phonetic}</span>}
-                {s.payload.audio && <AudioButton url={s.payload.audio} online={online} />}
               </span>
               <span className="line-clamp-2">{d?.text}</span>
             </span>
@@ -225,7 +254,7 @@ function PartOfSpeech({ meaning }: { meaning: Meaning }) {
  * definitions grouped by part of speech, 3 each before "Lihat semua", examples in italics,
  * synonyms as chips. A meaning that failed says so; the others still show.
  */
-export function FullMeaning({ slots, online }: { slots: readonly MeaningSlot[]; online: boolean }) {
+export function FullMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
   const shared = sharedStatus(slots);
   if (shared) {
     return shared.status === "missing" ? (
@@ -255,11 +284,10 @@ export function FullMeaning({ slots, online }: { slots: readonly MeaningSlot[]; 
               </>
             ) : (
               <>
-                {(s.payload.phonetic || s.payload.audio) && (
+                {s.payload.phonetic && (
                   <p className="flex items-center gap-1.5 text-caption text-muted">
                     {s.payload.phonetic}
-                    {s.payload.audio && <AudioButton url={s.payload.audio} online={online} />}
-                  </p>
+                      </p>
                 )}
                 {s.payload.meanings.map((m) => (
                   <PartOfSpeech key={m.partOfSpeech} meaning={m} />

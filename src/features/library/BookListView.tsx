@@ -2,14 +2,13 @@ import {
   forwardRef,
   memo,
   useCallback,
-  useEffect,
   useImperativeHandle,
   useRef,
-  useState,
   type KeyboardEvent,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { IconBookOpen, IconRelocate } from "../../lib/icons";
+import { useNow } from "../../lib/useNow";
 import { BookThumb } from "./BookThumb";
 import type { BookSummary } from "./booksRepo";
 import { formatProgress, formatRelative } from "./listing";
@@ -39,15 +38,6 @@ const rowId = (id: number) => `library-book-${id}`;
 
 const dateTimeFormat = new Intl.DateTimeFormat("id", { dateStyle: "long", timeStyle: "short" });
 
-/** Re-renders every minute so "5 menit lalu" stays true. */
-function useNow(intervalMs = 60_000): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
-  return now;
-}
 
 /**
  * The List view: one row per book, virtualized so only the visible rows (plus a few) are in the

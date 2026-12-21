@@ -29,6 +29,8 @@ interface BookDetailDialogProps {
   onRelocate(book: BookSummary): void;
   /** A click on the summary: the Reader, with its sidebar on that tab. */
   onReadAt(book: BookSummary, tab: "highlights" | "bookmarks"): void;
+  /** "N kata Vocab": the Vocab page with this book's words. */
+  onOpenVocab(book: BookSummary): void;
   onReveal(book: BookSummary): void;
   onRemove(book: BookSummary): void;
 }
@@ -55,6 +57,7 @@ export function BookDetailDialog({
   onReadFromStart,
   onRelocate,
   onReadAt,
+  onOpenVocab,
   onReveal,
   onRemove,
 }: BookDetailDialogProps) {
@@ -236,7 +239,14 @@ export function BookDetailDialog({
             )}
           </div>
 
-          {counts && <AnnotationSummary counts={counts} disabled={isMissing} onOpen={(tab) => onReadAt(book, tab)} />}
+          {counts && (
+            <AnnotationSummary
+              counts={counts}
+              disabled={isMissing}
+              onOpen={(tab) => onReadAt(book, tab)}
+              onOpenVocab={() => onOpenVocab(book)}
+            />
+          )}
           {highlightExport.state.kind !== "idle" && <ExportStatus state={highlightExport.state} />}
 
           <BookDescription bookId={book.id} />
@@ -272,15 +282,19 @@ function AnnotationSummary({
   counts,
   disabled,
   onOpen,
+  onOpenVocab,
 }: {
   counts: AnnotationCounts;
   disabled: boolean;
   onOpen(tab: "highlights" | "bookmarks"): void;
+  onOpenVocab(): void;
 }) {
+  // The Vocab page doesn't need the book's file: that link works when the file is missing too.
   const parts = [
-    { n: counts.highlights, label: "highlight", tab: "highlights" as const, hint: "Buka daftar highlight" },
-    { n: counts.notes, label: "catatan", tab: "highlights" as const, hint: "Buka daftar highlight (dengan catatannya)" },
-    { n: counts.bookmarks, label: "bookmark", tab: "bookmarks" as const, hint: "Buka daftar bookmark" },
+    { n: counts.highlights, label: "highlight", open: () => onOpen("highlights"), needsFile: true, hint: "Buka daftar highlight" },
+    { n: counts.notes, label: "catatan", open: () => onOpen("highlights"), needsFile: true, hint: "Buka daftar highlight (dengan catatannya)" },
+    { n: counts.bookmarks, label: "bookmark", open: () => onOpen("bookmarks"), needsFile: true, hint: "Buka daftar bookmark" },
+    { n: counts.vocab, label: "kata Vocab", open: onOpenVocab, needsFile: false, hint: "Buka halaman Vocab, hanya kata dari buku ini" },
   ].filter((p) => p.n > 0);
   if (!parts.length) return null;
   return (
@@ -290,9 +304,9 @@ function AnnotationSummary({
           {i > 0 && <span aria-hidden="true">·</span>}
           <button
             type="button"
-            onClick={() => onOpen(p.tab)}
-            disabled={disabled}
-            title={disabled ? "File buku tidak ditemukan" : p.hint}
+            onClick={p.open}
+            disabled={disabled && p.needsFile}
+            title={disabled && p.needsFile ? "File buku tidak ditemukan" : p.hint}
             className="rounded-sm text-ink tabular-nums underline decoration-line underline-offset-4 hover:decoration-ink disabled:no-underline disabled:text-muted focus-visible:outline-2 focus-visible:outline-accent"
           >
             {p.n.toLocaleString("id-ID")} {p.label}

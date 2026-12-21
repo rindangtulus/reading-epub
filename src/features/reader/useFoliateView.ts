@@ -12,8 +12,17 @@ import type { PaginatorLayout } from "../settings/reading/paginatorLayout";
 
 export type ReaderStatus = "idle" | "loading" | "ready" | "error";
 
-/** A relocate event plus whether the renderer is on the book's last page. */
-export type ReaderLocation = RelocateDetail & { atEnd?: boolean };
+/**
+ * A relocate event plus whether the renderer is on the book's last page, and why it moved (the
+ * renderer's reason: "page", "scroll" and "snap" are the reader turning pages; "navigation" a
+ * jump; "anchor" a new layout keeping its place).
+ */
+export type ReaderLocation = RelocateDetail & {
+  atEnd?: boolean;
+  reason?: string;
+  /** Set while the book is being opened at its first place (not the reader moving). */
+  opening?: boolean;
+};
 
 /**
  * Where an opened book was shown: at the saved position, at the start of the saved chapter
@@ -270,11 +279,22 @@ export function useFoliateView(): FoliateViewApi {
       try {
         await view.open(file);
         if (seq !== openSeq.current) return null;
+        // The view's relocate event leaves out the renderer's reason; this listener comes after
+        // the view's own (same event), so it adds the reason to the location just set.
+        // Whether it came from opening is decided when the event happens: React may handle the
+        // state later, after the opening has finished.
+        let opening = true;
+        view.renderer?.addEventListener("relocate", (e) => {
+          const reason = (e as CustomEvent<{ reason?: string }>).detail?.reason;
+          const fromOpening = opening;
+          if (viewRef.current === view) setLocation((loc) => (loc ? { ...loc, reason, opening: fromOpening } : loc));
+        });
         // Before the first page renders, so it opens with the reader's settings right away.
         if (layoutRef.current) applyLayout(view, layoutRef.current);
         view.renderer?.setStyles?.(stylesRef.current);
         setBook(view.book ?? null);
         const openedAt = await showSavedPosition(view, cfi);
+        opening = false;
         if (seq !== openSeq.current) return null;
         setStatus("ready");
         return openedAt;

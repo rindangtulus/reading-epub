@@ -133,6 +133,11 @@ describe("parseMyMemory", () => {
     expect(decodeEntities("don&#39;t &quot;x&quot; &#x41;")).toBe('don\'t "x" A');
   });
 
+  it("a sentence keeps its full stop; a word loses the one a memory gave it", () => {
+    expect(parseMyMemory(mm("Dia pendiam."), "He was taciturn.")).toMatchObject({ payload: { text: "Dia pendiam." } });
+    expect(parseMyMemory(mm("terjatuh."), "fell")).toMatchObject({ payload: { text: "terjatuh" } });
+  });
+
   it("an empty main translation: the memory's translation of the word", () => {
     // Shaped like MyMemory's real answer for "rain" (en|id).
     const json = mm("", {

@@ -43,6 +43,17 @@ export function isFresh(result: CachedResult, now: number): boolean {
   return result.status === "found" || now - result.fetchedAt < NOT_FOUND_RETRY_MS;
 }
 
+type CacheListener = (key: CacheKey) => void;
+const listeners = new Set<CacheListener>();
+
+/** Called after every write to the cache (meanings fetched anywhere show everywhere). */
+export function onCacheWritten(listener: CacheListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export async function getCached(key: CacheKey): Promise<CachedResult | null> {
   const db = await getDb();
   const rows = await db.select<Row[]>(
@@ -67,5 +78,46 @@ export async function putCached(
        payload_json = excluded.payload_json,
        fetched_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
     [key.word, key.lang, key.target_lang, key.source, result.status, json],
+  );
+  for (const fn of listeners) fn(key);
+}
+
+/** A found meaning of a saved word: its language pair, source and payload. */
+export interface SavedWordMeaning {
+  word: string;
+  lang: string;
+  target_lang: string;
+  source: DictSource;
+  payload: DictPayload;
+}
+
+/**
+ * Found meanings of the saved words (matched by word + language), for the Vocab page and the
+ * CSV export. Unreadable rows are left out.
+ */
+export async function listSavedWordMeanings(): Promise<SavedWordMeaning[]> {
+  const db = await getDb();
+  const rows = await db.select<Array<Row & { word: string; lang: string; target_lang: string; source: DictSource }>>(
+    `SELECT d.word, d.lang, d.target_lang, d.source, d.status, d.payload_json, d.fetched_at
+     FROM dictionary_cache d JOIN vocab v ON v.word = d.word AND v.lang = d.lang
+     WHERE d.status = 'found'`,
+  );
+  const out: SavedWordMeaning[] = [];
+  for (const r of rows) {
+    const result = rowToResult(r);
+    if (result?.status === "found") out.push({ word: r.word, lang: r.lang, target_lang: r.target_lang, source: r.source, payload: result.payload });
+  }
+  return out;
+}
+
+/**
+ * Saved words' meanings still to look up ("Ambil arti otomatis"): rows of the cache for the
+ * saved words, found or not, with when they were fetched.
+ */
+export async function listSavedWordCache(): Promise<Array<{ word: string; lang: string; target_lang: string; source: DictSource; status: string; fetched_at: string }>> {
+  const db = await getDb();
+  return db.select(
+    `SELECT d.word, d.lang, d.target_lang, d.source, d.status, d.fetched_at
+     FROM dictionary_cache d JOIN vocab v ON v.word = d.word AND v.lang = d.lang`,
   );
 }

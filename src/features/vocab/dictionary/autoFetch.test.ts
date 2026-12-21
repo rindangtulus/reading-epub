@@ -1,0 +1,102 @@
+import { describe, expect, it, vi } from "vitest";
+import { NOT_FOUND_RETRY_MS } from "./dictionaryCache";
+import { pendingTasks, runAutoFetch, type AutoFetchDeps, type AutoFetchTask } from "./autoFetch";
+import type { SlotState } from "./lookup";
+import { LookupError, type LookupSlot } from "./types";
+
+const NOW = Date.UTC(2026, 11, 21);
+const iso = (ms: number) => new Date(ms).toISOString();
+const ID: LookupSlot = { label: "ID", source: "mymemory", from: "en", to: "id" };
+const EN: LookupSlot = { label: "EN", source: "dictionaryapi", from: "en", to: "en" };
+
+describe("pendingTasks", () => {
+  const words = [
+    { word: "old", lang: "en", created_at: "2026-12-01" },
+    { word: "new", lang: "en", created_at: "2026-12-20" },
+    { word: "known", lang: "en", created_at: "2026-12-10" },
+    { word: "stale", lang: "en", created_at: "2026-12-05" },
+    { word: "halaman", lang: "id", created_at: "2026-12-02" },
+    { word: "x", lang: "und", created_at: "2026-12-03" },
+  ];
+  const cache = [
+    { word: "known", lang: "en", target_lang: "id", source: "mymemory" as const, status: "found", fetched_at: iso(NOW - 1) },
+    { word: "old", lang: "en", target_lang: "id", source: "mymemory" as const, status: "not_found", fetched_at: iso(NOW - 1000) },
+    { word: "stale", lang: "en", target_lang: "en", source: "dictionaryapi" as const, status: "not_found", fetched_at: iso(NOW - NOT_FOUND_RETRY_MS - 1) },
+  ];
+
+  it("words without a found meaning, newest first; fresh 'not found' and other languages skipped", () => {
+    const list = pendingTasks(words, cache, "both", NOW).map((t) => `${t.word}:${t.slot.label}`);
+    expect(list).toEqual(["new:ID", "new:EN", "stale:ID", "stale:EN", "halaman:EN", "old:EN"]);
+  });
+
+  it("only what 'Bahasa arti' asks for", () => {
+    expect(pendingTasks(words, cache, "en", NOW).map((t) => `${t.word}:${t.slot.label}`)).toEqual([
+      "new:EN",
+      "known:EN",
+      "stale:EN",
+      "halaman:EN",
+      "old:EN",
+    ]);
+  });
+});
+
+function setup(tasks: AutoFetchTask[], answers: Record<string, SlotState> = {}, opts: { quotaAfter?: number } = {}) {
+  let online = true;
+  let quota = false;
+  const asked: string[] = [];
+  const waits: number[] = [];
+  const deps: AutoFetchDeps = {
+    tasks: async () => tasks,
+    fetchSlot: vi.fn(async (word: string, slot: LookupSlot) => {
+      asked.push(`${word}:${slot.label}`);
+      const a = answers[`${word}:${slot.label}`] ?? { status: "not_found" };
+      if (a.status === "quota") quota = true;
+      if (a.status === "offline") online = false;
+      return a;
+    }),
+    isOnline: () => online,
+    quotaExhausted: (source) => source === "mymemory" && quota,
+    wait: vi.fn(async (ms: number) => void waits.push(ms)),
+  };
+  return { deps, asked, waits, goOffline: () => (online = false), opts };
+}
+
+const T = (word: string, slot: LookupSlot): AutoFetchTask => ({ word, slot });
+
+describe("runAutoFetch", () => {
+  it("one at a time, a second apart in all", async () => {
+    const { deps, asked, waits } = setup([T("a", ID), T("a", EN), T("b", ID)]);
+    expect(await runAutoFetch(deps, new AbortController().signal, new Set())).toEqual({ end: "done", requests: 3 });
+    expect(asked).toEqual(["a:ID", "a:EN", "b:ID"]);
+    expect(waits).toEqual([1000, 1000]);
+  });
+
+  it("the quota used up: MyMemory is skipped, the rest goes on", async () => {
+    const { deps, asked } = setup([T("a", ID), T("a", EN), T("b", ID), T("b", EN)], { "a:ID": { status: "quota" } });
+    await runAutoFetch(deps, new AbortController().signal, new Set());
+    expect(asked).toEqual(["a:ID", "a:EN", "b:EN"]);
+  });
+
+  it("offline: stops at once", async () => {
+    const { deps, asked } = setup([T("a", ID), T("b", ID), T("c", ID)], { "b:ID": { status: "offline" } });
+    expect(await runAutoFetch(deps, new AbortController().signal, new Set())).toEqual({ end: "offline", requests: 2 });
+    expect(asked).toEqual(["a:ID", "b:ID"]);
+  });
+
+  it("switched off (aborted): stops; what failed is not retried in the session", async () => {
+    const c = new AbortController();
+    const { deps, asked } = setup([T("a", ID), T("b", ID)], { "a:ID": { status: "error", message: "x" } });
+    deps.wait = async (_ms, signal) => {
+      c.abort();
+      if (signal.aborted) throw new LookupError("aborted");
+    };
+    const failed = new Set<string>();
+    expect(await runAutoFetch(deps, c.signal, failed)).toEqual({ end: "aborted", requests: 1 });
+    expect(asked).toEqual(["a:ID"]);
+    expect(failed.size).toBe(1);
+
+    const again = setup([T("a", ID), T("b", ID)]);
+    await runAutoFetch(again.deps, new AbortController().signal, failed);
+    expect(again.asked).toEqual(["b:ID"]);
+  });
+});

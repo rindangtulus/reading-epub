@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMeaningLanguages } from "../vocabSettings";
 import { dictionary } from "./dictionary";
 import { canFetch, type Dictionary, type SlotState } from "./lookup";
+import { onCacheWritten } from "./dictionaryCache";
 import { loadQuota, useOnline } from "./network";
 import { slotsFor } from "./sources";
 import { LookupError, type LookupSlot } from "./types";
@@ -85,6 +86,17 @@ export function useMeaning(word: string | null, lang: string | null, { auto, del
       clearTimeout(timer);
     };
   }, [word, slots, auto, delayMs, dict, setAt, fetchInto, retryKey]);
+
+  // Meanings fetched elsewhere (another view, "Ambil arti otomatis") show here as they come in.
+  useEffect(() => {
+    if (!word || !slots.length) return;
+    return onCacheWritten((key) => {
+      const i = slots.findIndex((sl) => key.word === word && key.lang === sl.from && key.target_lang === sl.to && key.source === sl.source);
+      const c = controller.current;
+      if (i < 0 || !c || statesRef.current[i]?.status === "loading") return;
+      void dict.cached(word, slots[i]).then((s) => s && setAt(c, i, s));
+    });
+  }, [word, slots, dict, setAt]);
 
   /** "Cari arti": asks for every meaning not known yet (not found ones wait their 7 days). */
   const search = useCallback(() => {

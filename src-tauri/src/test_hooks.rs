@@ -53,6 +53,18 @@ pub fn test_import_paths(
         .collect()
 }
 
+/// What "Ekspor CSV" does after the Save dialog, without a dialog: writes `content` to `path`
+/// (the same checks and the same bytes). Only in the test profile.
+#[tauri::command]
+pub fn test_export_csv(app_paths: State<'_, AppPaths>, path: String, content: String) -> Result<String, String> {
+    if app_paths.profile.as_deref() != Some(TEST_PROFILE) {
+        return Err(format!("test_export_csv only works in the \"{TEST_PROFILE}\" profile"));
+    }
+    let path = std::path::absolute(&path).map_err(|e| format!("{path}: {e}"))?;
+    crate::export::write_export(&path, crate::export::ExportKind::Csv, &content)?;
+    Ok(path.display().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

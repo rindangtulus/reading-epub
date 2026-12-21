@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BrowserButton, CompactMeaning, FullMeaning, hasMore } from "./dictionary/MeaningView";
+import { audioOf, BrowserButton, CompactMeaning, FullMeaning, hasMore, PronounceButton } from "./dictionary/MeaningView";
 import { useMeaning } from "./dictionary/useMeaning";
 import { VOCAB_STATUS_LABELS, type VocabWord } from "./vocabRepo";
 import { normalizeWord } from "./words";
@@ -23,7 +23,7 @@ const linkButton =
  */
 export function MeaningPanel({ text, lang, saved }: MeaningPanelProps) {
   const word = normalizeWord(text, lang);
-  const { slots, online } = useMeaning(word || null, lang === "und" ? null : lang, { auto: true });
+  const { slots } = useMeaning(word || null, lang === "und" ? null : lang, { auto: true });
   const [expanded, setExpanded] = useState(false);
   const more = hasMore(slots);
 
@@ -33,6 +33,7 @@ export function MeaningPanel({ text, lang, saved }: MeaningPanelProps) {
       <div className="flex h-5 items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">Arti</span>
+          {word && <PronounceButton word={word} lang={lang} audio={audioOf(slots)} />}
           {saved && (
             <span className="truncate rounded-full bg-app px-2 text-caption text-muted" title="Status di Vocab">
               {VOCAB_STATUS_LABELS[saved.status]}
@@ -62,10 +63,10 @@ export function MeaningPanel({ text, lang, saved }: MeaningPanelProps) {
         <p className="text-caption text-muted">Tidak ada arti untuk pilihan "Bahasa arti" sekarang (Pengaturan › Vocab).</p>
       ) : expanded ? (
         <div className="max-h-[40vh] overflow-y-auto pr-1">
-          <FullMeaning slots={slots} online={online} />
+          <FullMeaning slots={slots} />
         </div>
       ) : (
-        <CompactMeaning slots={slots} online={online} />
+        <CompactMeaning slots={slots} />
       )}
     </section>
   );

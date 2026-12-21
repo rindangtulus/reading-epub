@@ -24,10 +24,11 @@ const handlers = {
   onFindStep: vi.fn(),
 } satisfies ReaderKeyHandlers;
 const onImport = vi.fn();
+const onOpenVocab = vi.fn();
 
 function Harness() {
   useReaderKeys(handlers);
-  useGlobalShortcuts({ onImport });
+  useGlobalShortcuts({ onImport, onOpenVocab });
   return null;
 }
 
@@ -53,6 +54,7 @@ const press = (init: KeyboardEventInit) =>
 const calls = () => ({
   ...Object.fromEntries(Object.entries(handlers).map(([k, fn]) => [k, fn.mock.calls.length])),
   import: onImport.mock.calls.length,
+  vocab: onOpenVocab.mock.calls.length,
 });
 
 describe("READER_SHORTCUTS", () => {

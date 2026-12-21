@@ -57,6 +57,13 @@ interface ReaderPageProps {
   fromStart: boolean;
   /** Opened from Detail Buku's summary: the sidebar starts open on this tab. */
   initialTab?: SidebarTab;
+  /**
+   * Opened at a place from outside the reading (a word's context in Vocab): shown there, but the
+   * saved position stays until the reader turns a page from it (CLAUDE.md "Navigasi aplikasi").
+   */
+  at?: string;
+  /** The page the back button returns to ("Library" / "Vocab"). */
+  backLabel: string;
   onBack(): void;
   /** A position was written to the database (debounced while reading, flushed on close). */
   onPositionSaved(position: SavedPosition): void;
@@ -89,6 +96,8 @@ export function ReaderPage({
   record,
   fromStart,
   initialTab,
+  at,
+  backLabel,
   onBack,
   onPositionSaved,
   onOpened,
@@ -364,7 +373,11 @@ export function ReaderPage({
   });
 
   // Where to open, as it was when the Reader opened (later saves don't move the book).
-  const startCfi = useRef(fromStart ? null : record.last_cfi);
+  const startCfi = useRef(at ?? (fromStart ? null : record.last_cfi));
+  // Opened at a context: "peeking" until the reader turns a page (nothing is saved till then).
+  const [peeking, setPeeking] = useState(!!at);
+  const peekingRef = useRef(!!at);
+  const savedAtOpen = useRef({ cfi: record.last_cfi, progress: record.progress });
 
   // Saves the reading position: debounced while reading, flushed when the Reader closes
   // (back to the Library, another book via Ctrl+O, unmount) and before the app closes.
@@ -424,13 +437,24 @@ export function ReaderPage({
     };
   }, [bookPath, openFile]);
 
+  // "Last read" moves when the book is read, not when it is only looked into at a context.
   useEffect(() => {
-    if (status === "ready") callbacks.current.onOpened();
+    if (status === "ready" && !peekingRef.current) callbacks.current.onOpened();
   }, [status]);
 
   // Every page turn (relocate event) queues its position; the saver writes the latest one.
+  // While peeking, only a page turned or a jump made by the reader ends it; a new layout
+  // (window size, font) doesn't.
   useEffect(() => {
     if (status !== "ready" || !location) return;
+    if (peekingRef.current) {
+      const reason = location.reason;
+      const moved = reason === "page" || reason === "scroll" || reason === "snap" || reason === "navigation";
+      if (location.opening || !moved) return;
+      peekingRef.current = false;
+      setPeeking(false);
+      callbacks.current.onOpened();
+    }
     const next = positionFromRelocate(location, location.atEnd);
     if (next) saverRef.current?.push(next);
   }, [status, location]);
@@ -509,6 +533,7 @@ export function ReaderPage({
         bookmarked={bookmarksHere.length > 0}
         onToggleBookmark={() => void toggleBookmark()}
         onBack={onBack}
+        backLabel={backLabel}
         settingsOpen={settingsOpen}
         onOpenSettings={() => setSettingsOpen(true)}
         fullscreen={fullscreen}
@@ -696,7 +721,7 @@ export function ReaderPage({
                       className={`${actionButton} border border-line hover:bg-panel`}
                     >
                       <IconArrowLeft width={18} height={18} />
-                      Kembali ke Library
+                      Kembali ke {backLabel}
                     </button>
                   </div>
                 </>
@@ -734,6 +759,23 @@ export function ReaderPage({
           {ready && position ? formatProgress(position.progress) : ""}
         </span>
       </footer>
+
+      {/* Opened at a context: back to where the reading was (the saved position is untouched). */}
+      {peeking && ready && savedAtOpen.current.cfi && (
+        <div className={`absolute left-1/2 z-30 -translate-x-1/2 ${fullscreen ? "top-3" : "top-16"}`}>
+          <button
+            type="button"
+            onClick={() => {
+              const cfi = savedAtOpen.current.cfi;
+              if (cfi) reader.goTo(cfi);
+            }}
+            className="flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1.5 text-caption font-medium text-ink shadow-md hover:bg-app focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <IconArrowLeft width={14} height={14} />
+            Kembali ke posisi bacaan ({formatProgress(savedAtOpen.current.progress)})
+          </button>
+        </div>
+      )}
 
       {/* Bookmark notices: shown for a moment, and read out by screen readers. They sit in the
           page's bottom margin (above the footer; in full screen, at the bottom of the screen). */}

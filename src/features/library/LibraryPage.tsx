@@ -32,10 +32,12 @@ interface LibraryPageProps {
   onOpenBook(book: BookSummary, options?: { fromStart?: boolean; tab?: SidebarTab }): void;
   /** True while the Reader covers the Library: Detail Buku closes so it can't sit on top. */
   covered: boolean;
+  /** Detail Buku → "N kata Vocab": the Vocab page filtered on that book. */
+  onOpenVocab(bookId: number): void;
 }
 
 /** Library: import actions, view toggle, search/sort, and the List view (Grid/Shelf to come). */
-export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) {
+export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: LibraryPageProps) {
   const { books, loaded, missing, progress, relocate, setMissing, removeBook, revealFile } = library;
   const [view, setView, viewLoaded] = useSetting<LibraryView>("library.view", "list", isView);
   const [sort, setSort] = useSetting("library.sort", DEFAULT_SORT, isSortState);
@@ -207,6 +209,7 @@ export function LibraryPage({ library, onOpenBook, covered }: LibraryPageProps) 
           onReadFromStart={(book, options) => void readFromStart(book, options)}
           onRelocate={onRelocate}
           onReadAt={(book, tab) => onOpenBook(book, { tab })}
+          onOpenVocab={(book) => onOpenVocab(book.id)}
           onReveal={revealFile}
           onRemove={(book) => void onRemove(book)}
         />
