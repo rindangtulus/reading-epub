@@ -1,5 +1,5 @@
 import { foldForSearch } from "../library/listing";
-import { RELATION_LABELS, type BaseRelation } from "./dictionary/baseForm";
+import { RELATION_LABELS, type BaseMode, type BaseRelation } from "./dictionary/baseForm";
 import { slotsFor } from "./dictionary/sources";
 import type { DefinitionsPayload, DictPayload, DictSource, MeaningLanguages } from "./dictionary/types";
 import type { VocabStatus, VocabWord } from "./vocabRepo";
@@ -21,6 +21,9 @@ export interface VocabEntry {
 export interface VocabBase {
   word: string;
   relation: BaseRelation;
+  /** "replace": the base word's definitions stand for the word's; "info": only a note. */
+  mode: BaseMode;
+  /** Its definitions from the cache ("replace" only). */
   payload: DefinitionsPayload | null;
 }
 
@@ -45,8 +48,27 @@ export function baseLine(base: VocabBase, max = Infinity): string {
   return defs ? `${head} — ${defs}` : head;
 }
 
-const payloadText = (p: DictPayload, base?: VocabBase) =>
-  p.kind === "translation" ? p.text : base ? baseLine(base, 1) : definitionsLine(p, 1);
+const EN_DEFINITIONS = meaningKey("dictionaryapi", "en");
+
+/**
+ * The English definitions of a word as one line: the base word's when they stand for the word's
+ * ("bentuk jamak dari mouse — noun: …"), else its own, with the irregular form noted in front
+ * ("(bentuk lampau dari go) verb: …"); null when there are none.
+ */
+export function englishDefinitions(entry: VocabEntry, max = Infinity): string | null {
+  const b = entry.base;
+  if (b?.mode === "replace" && b.payload) return baseLine(b, max);
+  const en = entry.meanings.get(EN_DEFINITIONS);
+  if (en?.kind !== "definitions") return null;
+  const own = definitionsLine(en, max);
+  return b?.mode === "info" ? `(${RELATION_LABELS[b.relation]} ${b.word}) ${own}` : own;
+}
+
+const meaningText = (entry: VocabEntry, key: string): string | null => {
+  if (key === EN_DEFINITIONS) return englishDefinitions(entry, 1);
+  const p = entry.meanings.get(key);
+  return p ? (p.kind === "translation" ? p.text : definitionsLine(p, 1)) : null;
+};
 
 /**
  * The meaning shown in the list: the meanings "Bahasa arti" asks for, in its order (ID, then EN),
@@ -54,11 +76,10 @@ const payloadText = (p: DictPayload, base?: VocabBase) =>
  */
 export function shortMeaning(entry: VocabEntry, languages: MeaningLanguages): string | null {
   const wanted = slotsFor(entry.word.lang, languages).map((s) => meaningKey(s.source, s.to));
-  for (const key of wanted) {
-    const p = entry.meanings.get(key);
-    if (p) return payloadText(p, entry.base);
+  for (const key of [...wanted, ...entry.meanings.keys()]) {
+    const text = meaningText(entry, key);
+    if (text) return text;
   }
-  for (const p of entry.meanings.values()) return payloadText(p, entry.base);
   return entry.word.user_note?.trim() || null;
 }
 

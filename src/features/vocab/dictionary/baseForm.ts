@@ -1,4 +1,5 @@
 import { normalizeWord } from "../words";
+import { irregularBase } from "./irregularForms";
 import type { DefinitionsPayload, DictPayload } from "./types";
 
 /**
@@ -97,6 +98,36 @@ export function findBaseForm(word: string, payload: DictPayload): BaseForm | nul
       ? "pastBoth"
       : refs.find((r) => r.base === base)!.relation;
   return { base, relation };
+}
+
+/**
+ * How a base word is shown: "replace" = its definitions stand for the word's (the dictionary only
+ * points to it, or has no entry for an irregular form); "info" = the word has definitions of its
+ * own (went, better, left), the "→" line is only extra information.
+ */
+export type BaseMode = "replace" | "info";
+
+export interface ResolvedBase extends BaseForm {
+  mode: BaseMode;
+}
+
+/**
+ * The base word of `word` from what the English dictionary said: pointers in its definitions
+ * first, else the list of irregular forms (when the dictionary has no pointer, or no entry).
+ * Nothing while the dictionary's answer is not known.
+ */
+export function resolveBase(
+  word: string,
+  english: { status: "found"; payload: DictPayload } | { status: "not_found" } | null,
+): ResolvedBase | null {
+  if (!english) return null;
+  if (english.status === "found") {
+    const pointer = findBaseForm(word, english.payload);
+    if (pointer) return { ...pointer, mode: "replace" };
+  }
+  const irregular = irregularBase(normalizeWord(word, "en"));
+  if (!irregular) return null;
+  return { ...irregular, mode: english.status === "found" ? "info" : "replace" };
 }
 
 /** The definitions that say something of their own ("Arti lain"); null when none are left. */

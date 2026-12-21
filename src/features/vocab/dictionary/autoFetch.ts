@@ -1,4 +1,4 @@
-import { findBaseForm } from "./baseForm";
+import { resolveBase } from "./baseForm";
 import { isFresh, type CachedResult } from "./dictionaryCache";
 import type { SlotState } from "./lookup";
 import { MIN_GAP_MS } from "./rateLimit";
@@ -61,13 +61,21 @@ export function pendingTasks(
   return tasks;
 }
 
+/** What the English dictionary said of a saved English word. */
+export interface EnglishAnswer {
+  word: string;
+  english: { status: "found"; payload: DictPayload } | { status: "not_found" };
+}
+
 /**
  * The base words still to fetch (CLAUDE.md "Bentuk turunan kata"): of the saved English words
- * whose definitions only point to another word, that word's definitions when they are not in
- * the cache (or a "not found" older than 7 days). One level only, each base word once.
+ * whose definitions only point to another word, or irregular forms the dictionary doesn't know,
+ * the base word's definitions when they are not in the cache (or a "not found" older than 7
+ * days). Not for irregular forms with definitions of their own (only a note). One level only,
+ * each base word once.
  */
 export function baseTasks(
-  english: ReadonlyArray<{ word: string; payload: DictPayload }>,
+  english: readonly EnglishAnswer[],
   cachedBases: ReadonlyMap<string, CachedResult>,
   languages: MeaningLanguages,
   now: number,
@@ -77,8 +85,10 @@ export function baseTasks(
   const tasks: AutoFetchTask[] = [];
   const seen = new Set<string>();
   for (const e of english) {
-    const base = findBaseForm(e.word, e.payload)?.base;
-    if (!base || seen.has(base)) continue;
+    const form = resolveBase(e.word, e.english);
+    if (form?.mode !== "replace") continue;
+    const base = form.base;
+    if (seen.has(base)) continue;
     seen.add(base);
     const hit = cachedBases.get(base);
     if (!hit || !isFresh(hit, now)) tasks.push({ word: base, slot });

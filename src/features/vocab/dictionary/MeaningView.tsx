@@ -149,6 +149,7 @@ const Message = ({ state }: { state: SlotState }) =>
 function sharedStatus(slots: readonly MeaningSlot[]): SlotState | null {
   const first = slots[0]?.state;
   if (!first || !["missing", "offline", "not_found", "error"].includes(first.status)) return null;
+  if (slots.some((m) => m.base)) return null;
   return slots.every((m) => m.state.status === first.status) ? first : null;
 }
 
@@ -194,6 +195,7 @@ export function CompactMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
         const s = m.state;
         let body: ReactNode;
         if (s.status === "loading") body = <Skeleton lines={lines} />;
+        else if (s.status === "not_found" && m.base) body = <CompactBase base={m.base} />;
         else if (s.status !== "found") body = <Message state={s} />;
         else if (s.payload.kind === "translation")
           body = (
@@ -201,7 +203,7 @@ export function CompactMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
               {s.payload.text}
             </span>
           );
-        else if (m.base) body = <CompactBase base={m.base} />;
+        else if (m.base) body = m.base.mode === "replace" ? <CompactBase base={m.base} /> : <CompactInfo base={m.base} payload={s.payload} />;
         else {
           const d = firstDefinition(s.payload);
           body = (
@@ -246,6 +248,22 @@ const BaseMessage = ({ state }: { state: SlotState }) =>
       {BASE_STATUS_TEXT[state.status]}
     </span>
   );
+
+/** An irregular form with definitions of its own: the "→" line, then its own first definition. */
+function CompactInfo({ base, payload }: { base: BaseMeaning; payload: DefinitionsPayload }) {
+  const d = firstDefinition(payload);
+  return (
+    <span className="flex w-full min-w-0 flex-col">
+      <span className="flex h-5 items-center">
+        <ReferenceLine base={base} />
+      </span>
+      <span className="line-clamp-2">
+        {d?.pos && <em className="text-caption text-muted">{d.pos} </em>}
+        {d?.text}
+      </span>
+    </span>
+  );
+}
 
 /** The popup's English row of an inflected form: the pointer, then the base word's first definition. */
 function CompactBase({ base }: { base: BaseMeaning }) {
@@ -337,6 +355,8 @@ export function FullMeaning({
           <div className="flex min-w-0 flex-1 flex-col gap-2 leading-5">
             {s.status === "loading" ? (
               <Skeleton lines={slot.source === "dictionaryapi" ? 3 : 1} />
+            ) : s.status === "not_found" && base ? (
+              <BaseDefinitions base={base} own={null} onShowBase={onShowBase} />
             ) : s.status !== "found" ? (
               <Message state={s} />
             ) : s.payload.kind === "translation" ? (
@@ -349,10 +369,15 @@ export function FullMeaning({
             ) : (
               <>
                 {s.payload.phonetic && <p className="flex items-center gap-1.5 text-caption text-muted">{s.payload.phonetic}</p>}
-                {base ? (
+                {base?.mode === "replace" ? (
                   <BaseDefinitions base={base} own={ownDefinitions(s.payload)} onShowBase={onShowBase} />
                 ) : (
-                  s.payload.meanings.map((m) => <PartOfSpeech key={m.partOfSpeech} meaning={m} expanded={expanded} />)
+                  <>
+                    {base && <BaseReference base={base} onShowBase={onShowBase} />}
+                    {s.payload.meanings.map((m) => (
+                      <PartOfSpeech key={m.partOfSpeech} meaning={m} expanded={expanded} />
+                    ))}
+                  </>
                 )}
               </>
             )}
@@ -379,13 +404,7 @@ function BaseDefinitions({
   const s = base.state;
   return (
     <>
-      <ReferenceLine base={base}>
-        {onShowBase && (
-          <button type="button" className={smallButton} onClick={() => onShowBase(base.word)}>
-            Lihat kata dasar
-          </button>
-        )}
-      </ReferenceLine>
+      <BaseReference base={base} onShowBase={onShowBase} />
       {s.status === "loading" ? (
         <Skeleton lines={3} />
       ) : s.status === "found" && s.payload.kind === "definitions" ? (
@@ -402,5 +421,18 @@ function BaseDefinitions({
         </div>
       )}
     </>
+  );
+}
+
+/** The "→" line with "Lihat kata dasar" (word card, Vocab details). */
+function BaseReference({ base, onShowBase }: { base: BaseMeaning; onShowBase?: (word: string) => void }) {
+  return (
+    <ReferenceLine base={base}>
+      {onShowBase && (
+        <button type="button" className={smallButton} onClick={() => onShowBase(base.word)}>
+          Lihat kata dasar
+        </button>
+      )}
+    </ReferenceLine>
   );
 }

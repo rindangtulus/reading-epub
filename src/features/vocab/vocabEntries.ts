@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { findBaseForm, type BaseForm } from "./dictionary/baseForm";
+import { resolveBase, type ResolvedBase } from "./dictionary/baseForm";
 import { getCachedMany, listSavedWordMeanings } from "./dictionary/dictionaryCache";
 import type { DictPayload } from "./dictionary/types";
 import { buildVocabCsv, csvFileName } from "./vocabCsv";
@@ -28,16 +28,19 @@ export async function loadVocabEntries(): Promise<VocabEntry[]> {
     meanings: meaningsOf.get(`${word.word}\u0000${word.lang}`) ?? new Map(),
   }));
 
-  // Inflected forms: their base words' definitions, from the cache only (one query).
-  const forms = new Map<VocabEntry, BaseForm>();
+  // Inflected forms: their base words, and (when those stand for the word's own) the base
+  // words' definitions from the cache only (one query). No English definitions cached counts as
+  // none: an irregular form then shows its base word's.
+  const forms = new Map<VocabEntry, ResolvedBase>();
   for (const e of entries) {
+    if (e.word.lang !== "en") continue;
     const en = e.meanings.get(meaningKey("dictionaryapi", "en"));
-    const form = en ? findBaseForm(e.word.word, en) : null;
+    const form = resolveBase(e.word.word, en ? { status: "found", payload: en } : { status: "not_found" });
     if (form) forms.set(e, form);
   }
   if (!forms.size) return entries;
   const cached = await getCachedMany(
-    [...forms.values()].map((f) => f.base),
+    [...forms.values()].filter((f) => f.mode === "replace").map((f) => f.base),
     { lang: "en", target_lang: "en", source: "dictionaryapi" },
   );
   return entries.map((e) => {
@@ -47,7 +50,8 @@ export async function loadVocabEntries(): Promise<VocabEntry[]> {
     const base: VocabBase = {
       word: form.base,
       relation: form.relation,
-      payload: hit?.status === "found" && hit.payload.kind === "definitions" ? hit.payload : null,
+      mode: form.mode,
+      payload: form.mode === "replace" && hit?.status === "found" && hit.payload.kind === "definitions" ? hit.payload : null,
     };
     return { ...e, base };
   });

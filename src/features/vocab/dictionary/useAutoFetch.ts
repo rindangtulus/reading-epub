@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { onVocabChanged, listAllVocab } from "../vocabRepo";
 import { useAutoFetchSetting, useMeaningLanguages } from "../vocabSettings";
-import { findBaseForm } from "./baseForm";
-import { baseTasks, pendingTasks, runAutoFetch, uniqueTasks } from "./autoFetch";
+import { resolveBase } from "./baseForm";
+import { baseTasks, pendingTasks, runAutoFetch, uniqueTasks, type EnglishAnswer } from "./autoFetch";
 import { dictionary } from "./dictionary";
 import { getCachedMany, listSavedWordCache, listSavedWordMeanings } from "./dictionaryCache";
 import { isOnline, loadQuota, quotaExhausted, useOnline } from "./network";
@@ -45,8 +45,15 @@ export function useAutoFetch() {
               tasks: async () => {
                 const [words, cache, meanings] = await Promise.all([listAllVocab(), listSavedWordCache(), listSavedWordMeanings()]);
                 // Inflected forms: their base words come after the saved words.
-                const english = meanings.filter((m) => m.source === "dictionaryapi" && m.lang === "en");
-                const bases = english.map((m) => findBaseForm(m.word, m.payload)?.base).filter((b): b is string => !!b);
+                const english: EnglishAnswer[] = [
+                  ...meanings
+                    .filter((m) => m.source === "dictionaryapi" && m.lang === "en")
+                    .map((m) => ({ word: m.word, english: { status: "found" as const, payload: m.payload } })),
+                  ...cache
+                    .filter((r) => r.source === "dictionaryapi" && r.lang === "en" && r.status === "not_found")
+                    .map((r) => ({ word: r.word, english: { status: "not_found" as const } })),
+                ];
+                const bases = english.map((e) => resolveBase(e.word, e.english)?.base).filter((b): b is string => !!b);
                 const cachedBases = await getCachedMany(bases, { lang: "en", target_lang: "en", source: "dictionaryapi" });
                 const now = Date.now();
                 return uniqueTasks([...pendingTasks(words, cache, languages, now), ...baseTasks(english, cachedBases, languages, now)]);

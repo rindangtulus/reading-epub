@@ -130,7 +130,7 @@ describe("inflected forms (base words)", () => {
       [meaningKey("mymemory", "id"), tr("pergi")],
       [meaningKey("dictionaryapi", "en"), went],
     ]),
-    base: { word: "go", relation: "past", payload },
+    base: { word: "go", relation: "past", mode: "replace", payload },
   });
 
   it("the English meaning is the base word's, with the pointer", () => {
@@ -145,5 +145,34 @@ describe("inflected forms (base words)", () => {
     const rows = (e: VocabEntry) => buildVocabCsv([e], new Map()).split("\r\n")[1];
     expect(rows(withBase(go))).toBe("went,pergi,bentuk lampau dari go — verb: To move.; noun: A turn.,,,Buku A,Baru");
     expect(rows(withBase(null))).toBe("went,pergi,verb: simple past of go,,,Buku A,Baru");
+  });
+});
+
+describe("irregular forms with meanings of their own", () => {
+  const ownGo: DictPayload = {
+    kind: "definitions",
+    meanings: [{ partOfSpeech: "verb", definitions: [{ definition: "To move." }], synonyms: [] }],
+  };
+  const went: VocabEntry = {
+    ...entry(word(1, "went"), [[meaningKey("dictionaryapi", "en"), ownGo]]),
+    base: { word: "go", relation: "past", mode: "info", payload: null },
+  };
+
+  it("the word's own definitions, with the base word noted in front", () => {
+    expect(shortMeaning(went, "en")).toBe("(bentuk lampau dari go) verb: To move.");
+    expect(buildVocabCsv([went], new Map()).split("\r\n")[1]).toBe("went,,(bentuk lampau dari go) verb: To move.,,,Buku A,Baru");
+  });
+
+  it("a form without English definitions: the base word's from the cache, else no meaning", () => {
+    const child = {
+      kind: "definitions" as const,
+      meanings: [{ partOfSpeech: "noun", definitions: [{ definition: "A young person." }], synonyms: [] }],
+    };
+    const children = (payload: typeof child | null): VocabEntry => ({
+      ...entry(word(2, "children")),
+      base: { word: "child", relation: "plural", mode: "replace", payload },
+    });
+    expect(shortMeaning(children(child), "both")).toBe("bentuk jamak dari child — noun: A young person.");
+    expect(shortMeaning(children(null), "both")).toBeNull();
   });
 });

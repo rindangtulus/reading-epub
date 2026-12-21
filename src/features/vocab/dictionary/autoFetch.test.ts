@@ -107,12 +107,13 @@ describe("baseTasks", () => {
     kind: "definitions",
     meanings: [{ partOfSpeech: "verb", definitions: [{ definition: d }], synonyms: [] }],
   });
+  const found = (word: string, d: string) => ({ word, english: { status: "found" as const, payload: pointer(d) } });
   const english = [
-    { word: "went", payload: pointer("simple past of go") },
-    { word: "goes", payload: pointer("third-person singular simple present indicative form of go") },
-    { word: "mice", payload: pointer("plural of mouse") },
-    { word: "better", payload: pointer("comparative form of good") },
-    { word: "taciturn", payload: pointer("Silent; reserved.") },
+    found("went", "simple past of go"),
+    found("goes", "third-person singular simple present indicative form of go"),
+    found("mice", "plural of mouse"),
+    found("better", "comparative form of good"),
+    found("taciturn", "Silent; reserved."),
   ];
 
   it("lists each base word not cached yet, once", () => {
@@ -124,6 +125,15 @@ describe("baseTasks", () => {
       { word: "go", slot: EN },
       { word: "good", slot: EN },
     ]);
+  });
+
+  it("irregular forms: only those the dictionary doesn't know (the others are a note only)", () => {
+    const answers = [
+      found("left", "Remaining; the opposite of right."),
+      { word: "children", english: { status: "not_found" as const } },
+      { word: "running", english: { status: "not_found" as const } },
+    ];
+    expect(baseTasks(answers, new Map(), "both", NOW)).toEqual([{ word: "child", slot: EN }]);
   });
 
   it("nothing when English meanings are not wanted", () => {

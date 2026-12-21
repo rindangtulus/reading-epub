@@ -68,7 +68,7 @@ describe("useMeaning: base words", () => {
     const { dict, requests } = fakeDictionary(cache, new Map());
     await act(async () => root.render(<Probe word="went" auto={false} dict={dict} />));
     await settle();
-    expect(en().base).toEqual({ of: "went", word: "go", relation: "past", state: { status: "found", payload: GO } });
+    expect(en().base).toEqual({ of: "went", word: "go", relation: "past", mode: "replace", state: { status: "found", payload: GO } });
     // The Indonesian meaning stays the word's own.
     expect(result.slots[0].state).toMatchObject({ status: "found", payload: { text: "pergi" } });
     expect(requests).toEqual([]);
@@ -108,5 +108,28 @@ describe("useMeaning: base words", () => {
     await act(async () => root.render(<Probe word="go" auto={false} dict={dict} />));
     await settle();
     expect(en().base).toBeUndefined();
+  });
+});
+
+describe("useMeaning: irregular forms", () => {
+  it("a form with definitions of its own: a note only, nothing more loaded or asked", async () => {
+    // What the dictionary gives for "went": the definitions of "go", without a pointer.
+    const cache = new Map([["went|dictionaryapi|en", GO]]);
+    const { dict, requests } = fakeDictionary(cache, new Map([["go|dictionaryapi|en", GO]]));
+    await act(async () => root.render(<Probe word="went" auto dict={dict} />));
+    await settle();
+    expect(en().state).toEqual({ status: "found", payload: GO });
+    expect(en().base).toMatchObject({ word: "go", relation: "past", mode: "info" });
+    expect(requests.filter((r) => r.includes("dictionaryapi"))).toEqual([]);
+  });
+
+  it("a form the dictionary doesn't know: the base word's definitions, from the cache", async () => {
+    const CHILD = defs("A young person.");
+    const { dict, requests } = fakeDictionary(new Map([["child|dictionaryapi|en", CHILD]]), new Map());
+    const notFound = { ...dict, cached: async (w: string, s: LookupSlot) => (w === "children" && s.source === "dictionaryapi" ? ({ status: "not_found" } as SlotState) : dict.cached(w, s)) };
+    await act(async () => root.render(<Probe word="children" auto={false} dict={notFound} />));
+    await settle();
+    expect(en().base).toEqual({ of: "children", word: "child", relation: "plural", mode: "replace", state: { status: "found", payload: CHILD } });
+    expect(requests).toEqual([]);
   });
 });

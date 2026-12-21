@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMeaningLanguages } from "../vocabSettings";
-import { findBaseForm, type BaseRelation } from "./baseForm";
+import { resolveBase, type BaseMode, type BaseRelation } from "./baseForm";
 import { dictionary } from "./dictionary";
 import { canFetch, type Dictionary, type SlotState } from "./lookup";
 import { onCacheWritten } from "./dictionaryCache";
@@ -17,6 +17,9 @@ export interface BaseMeaning {
   of: string;
   word: string;
   relation: BaseRelation;
+  /** "replace": the base word's definitions are shown; "info": only the "→" line. */
+  mode: BaseMode;
+  /** The base word's definitions ("replace" only; "info" doesn't load them). */
   state: SlotState;
 }
 
@@ -127,10 +130,14 @@ export function useMeaning(word: string | null, lang: string | null, { auto, del
   const enIndex = slots.findIndex((sl) => sl.source === "dictionaryapi");
   const enState = enIndex >= 0 ? states[enIndex] : undefined;
   const form = useMemo(
-    () => (followBase && word && enState?.status === "found" ? findBaseForm(word, enState.payload) : null),
+    () =>
+      followBase && word && (enState?.status === "found" || enState?.status === "not_found")
+        ? resolveBase(word, enState)
+        : null,
     [followBase, word, enState],
   );
-  const baseWord = form?.base ?? null;
+  // Only a base word that stands for the word has its definitions loaded (an "info" one is a line).
+  const baseWord = form?.mode === "replace" ? form.base : null;
   const enSlot = enIndex >= 0 ? slots[enIndex] : null;
 
   const setBase = useCallback((c: AbortController, w: string, state: SlotState) => {
@@ -193,10 +200,12 @@ export function useMeaning(word: string | null, lang: string | null, { auto, del
     const state = states[i] ?? { status: "loading" };
     if (i !== enIndex || !form || !word) return { slot, state };
     // Until the base's state is read, it is loading (not the pointer shown for a moment).
-    const b: SlotState = baseState?.word === form.base ? baseState.state : { status: "loading" };
-    return { slot, state, base: { of: word, word: form.base, relation: form.relation, state: b } };
+    const b: SlotState =
+      form.mode === "info" ? { status: "missing" } : baseState?.word === form.base ? baseState.state : { status: "loading" };
+    return { slot, state, base: { of: word, word: form.base, relation: form.relation, mode: form.mode, state: b } };
   });
-  const searchable = views.some((v) => canFetch(v.state) || (v.base && canFetch(v.base.state)));
-  const busy = views.some((v) => v.state.status === "loading" || v.base?.state.status === "loading");
+  const loadsBase = (v: MeaningSlot) => v.base?.mode === "replace";
+  const searchable = views.some((v) => canFetch(v.state) || (loadsBase(v) && canFetch(v.base!.state)));
+  const busy = views.some((v) => v.state.status === "loading" || (loadsBase(v) && v.base!.state.status === "loading"));
   return { slots: views, search, searchable, busy, online };
 }
