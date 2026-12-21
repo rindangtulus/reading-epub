@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { onVocabChanged, listAllVocab } from "../vocabRepo";
 import { useAutoFetchSetting, useMeaningLanguages } from "../vocabSettings";
-import { pendingTasks, runAutoFetch } from "./autoFetch";
+import { findBaseForm } from "./baseForm";
+import { baseTasks, pendingTasks, runAutoFetch, uniqueTasks } from "./autoFetch";
 import { dictionary } from "./dictionary";
-import { listSavedWordCache } from "./dictionaryCache";
+import { getCachedMany, listSavedWordCache, listSavedWordMeanings } from "./dictionaryCache";
 import { isOnline, loadQuota, quotaExhausted, useOnline } from "./network";
 import { MIN_GAP_MS, wait } from "./rateLimit";
 
@@ -33,6 +34,7 @@ export function useAutoFetch() {
       running = true;
       try {
         let first = true;
+        let made = 0;
         do {
           if (!first) await wait(MIN_GAP_MS, controller.signal);
           first = false;
@@ -41,8 +43,13 @@ export function useAutoFetch() {
           const { end, requests } = await runAutoFetch(
             {
               tasks: async () => {
-                const [words, cache] = await Promise.all([listAllVocab(), listSavedWordCache()]);
-                return pendingTasks(words, cache, languages, Date.now());
+                const [words, cache, meanings] = await Promise.all([listAllVocab(), listSavedWordCache(), listSavedWordMeanings()]);
+                // Inflected forms: their base words come after the saved words.
+                const english = meanings.filter((m) => m.source === "dictionaryapi" && m.lang === "en");
+                const bases = english.map((m) => findBaseForm(m.word, m.payload)?.base).filter((b): b is string => !!b);
+                const cachedBases = await getCachedMany(bases, { lang: "en", target_lang: "en", source: "dictionaryapi" });
+                const now = Date.now();
+                return uniqueTasks([...pendingTasks(words, cache, languages, now), ...baseTasks(english, cachedBases, languages, now)]);
               },
               fetchSlot: (word, slot, signal) => dictionary.fetchSlot(word, slot, signal),
               isOnline: () => isOnline(),
@@ -54,7 +61,9 @@ export function useAutoFetch() {
           );
           if (requests) console.info(`Ambil arti otomatis: ${requests} request (${end}).`);
           if (end !== "done") break;
-        } while (again && !controller.signal.aborted);
+          // Meanings just fetched may point to base words: another pass picks them up.
+          made = requests;
+        } while ((again || made > 0) && !controller.signal.aborted);
       } catch (err) {
         if (!controller.signal.aborted) console.error("Ambil arti otomatis gagal", err);
       } finally {

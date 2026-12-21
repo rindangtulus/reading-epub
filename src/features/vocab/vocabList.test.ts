@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DictPayload } from "./dictionary/types";
 import { buildVocabCsv, csvCell, guardFormula, toCsv } from "./vocabCsv";
-import { booksLabel, filterVocab, meaningKey, nextStatus, NO_FILTER, shortMeaning, sortVocab, type VocabEntry } from "./vocabList";
+import { baseLine, booksLabel, filterVocab, meaningKey, nextStatus, NO_FILTER, shortMeaning, sortVocab, type VocabEntry } from "./vocabList";
 import type { VocabWord } from "./vocabRepo";
 
 const word = (id: number, w: string, extra: Partial<VocabWord> = {}): VocabWord => ({
@@ -110,5 +110,40 @@ describe("CSV", () => {
       "halaman,,page,,Buka halaman itu.,Buku A,Baru",
       "",
     ]);
+  });
+});
+
+describe("inflected forms (base words)", () => {
+  const went: DictPayload = {
+    kind: "definitions",
+    meanings: [{ partOfSpeech: "verb", definitions: [{ definition: "simple past of go" }], synonyms: [] }],
+  };
+  const go = {
+    kind: "definitions" as const,
+    meanings: [
+      { partOfSpeech: "verb", definitions: [{ definition: "To move." }, { definition: "To leave." }], synonyms: [] },
+      { partOfSpeech: "noun", definitions: [{ definition: "A turn." }], synonyms: [] },
+    ],
+  };
+  const withBase = (payload: typeof go | null): VocabEntry => ({
+    ...entry(word(1, "went"), [
+      [meaningKey("mymemory", "id"), tr("pergi")],
+      [meaningKey("dictionaryapi", "en"), went],
+    ]),
+    base: { word: "go", relation: "past", payload },
+  });
+
+  it("the English meaning is the base word's, with the pointer", () => {
+    expect(baseLine(withBase(go).base!)).toBe("bentuk lampau dari go — verb: To move.; noun: A turn.");
+    expect(baseLine(withBase(null).base!)).toBe("bentuk lampau dari go");
+    expect(shortMeaning(withBase(go), "en")).toBe("bentuk lampau dari go — verb: To move.");
+    // The Indonesian meaning stays the word's own.
+    expect(shortMeaning(withBase(go), "both")).toBe("pergi");
+  });
+
+  it("CSV: Arti EN from the base word when cached, else the word's own", () => {
+    const rows = (e: VocabEntry) => buildVocabCsv([e], new Map()).split("\r\n")[1];
+    expect(rows(withBase(go))).toBe("went,pergi,bentuk lampau dari go — verb: To move.; noun: A turn.,,,Buku A,Baru");
+    expect(rows(withBase(null))).toBe("went,pergi,verb: simple past of go,,,Buku A,Baru");
   });
 });

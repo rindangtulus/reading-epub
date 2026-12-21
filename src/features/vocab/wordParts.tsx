@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from "react";
-import { IconTrash } from "../../lib/icons";
+import { IconArrowLeft, IconTrash } from "../../lib/icons";
 import { normalizeNote } from "../highlights/highlightsRepo";
 import { useDebouncedSave, type SaveStatus } from "../highlights/useDebouncedSave";
-import { BrowserButton } from "./dictionary/MeaningView";
-import type { useMeaning } from "./dictionary/useMeaning";
+import { audioOf, BrowserButton, FullMeaning, PronounceButton } from "./dictionary/MeaningView";
+import { useMeaning } from "./dictionary/useMeaning";
 
 /** Time after the last key press before "Catatanku" is saved (ms). */
 export const WORD_NOTE_SAVE_DELAY = 300;
@@ -134,5 +134,38 @@ export function DeleteWord({
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * "Lihat kata dasar": the base word of an inflected form whole (every definition, its own
+ * pronunciation, "Cari arti" and "Buka di browser"), with a way back to the word ("← went").
+ * Its own pointers to other words are not followed (one level only).
+ */
+export function BaseWordView({ word, from, onBack }: { word: string; from: string; onBack(): void }) {
+  const meaning = useMeaning(word, "en", { auto: false, followBase: false });
+  return (
+    <section aria-label={`Kata dasar: ${word}`} className="flex flex-col gap-3">
+      <button
+        type="button"
+        onClick={onBack}
+        // The button that opened this view is gone: the focus stays in the card (Esc goes back).
+        autoFocus
+        aria-label={`Kembali ke ${from}`}
+        className="-ml-1 inline-flex items-center gap-1 self-start rounded px-1 py-0.5 text-caption font-medium text-muted hover:bg-app hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <IconArrowLeft width={14} height={14} />
+        {from}
+      </button>
+      <div className="flex min-w-0 items-baseline gap-2">
+        <h3 className="min-w-0 text-lg font-semibold break-words">{word}</h3>
+        <span className="shrink-0 text-caption font-medium text-muted uppercase">en</span>
+        <span className="shrink-0 self-center">
+          <PronounceButton word={word} lang="en" audio={audioOf(meaning.slots)} />
+        </span>
+      </div>
+      {meaning.slots.length > 0 && <FullMeaning slots={meaning.slots} expanded />}
+      <MeaningActions word={word} lang="en" meaning={meaning} />
+    </section>
   );
 }

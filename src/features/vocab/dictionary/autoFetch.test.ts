@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NOT_FOUND_RETRY_MS } from "./dictionaryCache";
-import { pendingTasks, runAutoFetch, type AutoFetchDeps, type AutoFetchTask } from "./autoFetch";
+import { baseTasks, pendingTasks, runAutoFetch, uniqueTasks, type AutoFetchDeps, type AutoFetchTask } from "./autoFetch";
+import type { DictPayload } from "./types";
 import type { SlotState } from "./lookup";
 import { LookupError, type LookupSlot } from "./types";
 
@@ -98,5 +99,41 @@ describe("runAutoFetch", () => {
     const again = setup([T("a", ID), T("b", ID)]);
     await runAutoFetch(again.deps, new AbortController().signal, failed);
     expect(again.asked).toEqual(["b:ID"]);
+  });
+});
+
+describe("baseTasks", () => {
+  const pointer = (d: string): DictPayload => ({
+    kind: "definitions",
+    meanings: [{ partOfSpeech: "verb", definitions: [{ definition: d }], synonyms: [] }],
+  });
+  const english = [
+    { word: "went", payload: pointer("simple past of go") },
+    { word: "goes", payload: pointer("third-person singular simple present indicative form of go") },
+    { word: "mice", payload: pointer("plural of mouse") },
+    { word: "better", payload: pointer("comparative form of good") },
+    { word: "taciturn", payload: pointer("Silent; reserved.") },
+  ];
+
+  it("lists each base word not cached yet, once", () => {
+    const cached = new Map([
+      ["mouse", { status: "found" as const, payload: pointer("A rodent."), fetchedAt: NOW }],
+      ["good", { status: "not_found" as const, fetchedAt: NOW - NOT_FOUND_RETRY_MS - 1 }],
+    ]);
+    expect(baseTasks(english, cached, "both", NOW)).toEqual([
+      { word: "go", slot: EN },
+      { word: "good", slot: EN },
+    ]);
+  });
+
+  it("nothing when English meanings are not wanted", () => {
+    expect(baseTasks(english, new Map(), "id", NOW)).toEqual([]);
+  });
+
+  it("a base word that is a saved word too is fetched once", () => {
+    expect(uniqueTasks([{ word: "go", slot: EN }, { word: "go", slot: ID }, { word: "go", slot: EN }])).toEqual([
+      { word: "go", slot: EN },
+      { word: "go", slot: ID },
+    ]);
   });
 });

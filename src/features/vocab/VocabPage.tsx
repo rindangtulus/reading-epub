@@ -294,6 +294,13 @@ export function VocabPage({ bookFilter, filterNonce, covered, onOpenContext }: V
               listRef.current?.focus();
             }}
             onOpenContext={onOpenContext}
+            onOpenSaved={(w, lang) => {
+              const saved = entries?.find((e) => e.word.word === w && e.word.lang === lang);
+              if (!saved) return false;
+              setSelectedId(saved.word.id);
+              setDetailOpen(true);
+              return true;
+            }}
           />
         )}
       </div>

@@ -82,6 +82,37 @@ export async function putCached(
   for (const fn of listeners) fn(key);
 }
 
+/** At most this many words in one `IN (…)`. */
+const IN_CHUNK = 400;
+
+/**
+ * The cached results of these words for one language pair and source (the base words of
+ * inflected forms, which are not saved words themselves), by word. Unreadable rows are left out.
+ */
+export async function getCachedMany(
+  words: readonly string[],
+  pair: Omit<CacheKey, "word">,
+): Promise<Map<string, CachedResult>> {
+  const out = new Map<string, CachedResult>();
+  const unique = [...new Set(words)];
+  if (!unique.length) return out;
+  const db = await getDb();
+  for (let i = 0; i < unique.length; i += IN_CHUNK) {
+    const chunk = unique.slice(i, i + IN_CHUNK);
+    const marks = chunk.map((_, j) => `$${j + 4}`).join(", ");
+    const rows = await db.select<Array<Row & { word: string }>>(
+      `SELECT word, status, payload_json, fetched_at FROM dictionary_cache
+       WHERE lang = $1 AND target_lang = $2 AND source = $3 AND word IN (${marks})`,
+      [pair.lang, pair.target_lang, pair.source, ...chunk],
+    );
+    for (const r of rows) {
+      const result = rowToResult(r);
+      if (result) out.set(r.word, result);
+    }
+  }
+  return out;
+}
+
 /** A found meaning of a saved word: its language pair, source and payload. */
 export interface SavedWordMeaning {
   word: string;

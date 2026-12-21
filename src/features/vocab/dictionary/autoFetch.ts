@@ -1,8 +1,9 @@
-import { isFresh } from "./dictionaryCache";
+import { findBaseForm } from "./baseForm";
+import { isFresh, type CachedResult } from "./dictionaryCache";
 import type { SlotState } from "./lookup";
 import { MIN_GAP_MS } from "./rateLimit";
 import { slotsFor } from "./sources";
-import { LookupError, type DictSource, type LookupSlot, type MeaningLanguages } from "./types";
+import { LookupError, type DictPayload, type DictSource, type LookupSlot, type MeaningLanguages } from "./types";
 
 /**
  * "Ambil arti otomatis saat online" (CLAUDE.md "Mencari arti"): the meanings of saved words that
@@ -58,6 +59,42 @@ export function pendingTasks(
     });
   }
   return tasks;
+}
+
+/**
+ * The base words still to fetch (CLAUDE.md "Bentuk turunan kata"): of the saved English words
+ * whose definitions only point to another word, that word's definitions when they are not in
+ * the cache (or a "not found" older than 7 days). One level only, each base word once.
+ */
+export function baseTasks(
+  english: ReadonlyArray<{ word: string; payload: DictPayload }>,
+  cachedBases: ReadonlyMap<string, CachedResult>,
+  languages: MeaningLanguages,
+  now: number,
+): AutoFetchTask[] {
+  const slot = slotsFor("en", languages).find((s) => s.source === "dictionaryapi");
+  if (!slot) return [];
+  const tasks: AutoFetchTask[] = [];
+  const seen = new Set<string>();
+  for (const e of english) {
+    const base = findBaseForm(e.word, e.payload)?.base;
+    if (!base || seen.has(base)) continue;
+    seen.add(base);
+    const hit = cachedBases.get(base);
+    if (!hit || !isFresh(hit, now)) tasks.push({ word: base, slot });
+  }
+  return tasks;
+}
+
+/** Tasks without the ones already listed (a base word may be a saved word too). */
+export function uniqueTasks(tasks: readonly AutoFetchTask[]): AutoFetchTask[] {
+  const seen = new Set<string>();
+  return tasks.filter((t) => {
+    const key = taskKey(t);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export interface AutoFetchDeps {

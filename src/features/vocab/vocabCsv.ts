@@ -1,4 +1,4 @@
-import { definitionsLine, meaningKey, type VocabEntry } from "./vocabList";
+import { baseLine, definitionsLine, meaningKey, type VocabEntry } from "./vocabList";
 import { VOCAB_STATUS_LABELS } from "./vocabRepo";
 
 /**
@@ -34,9 +34,12 @@ export function buildVocabCsv(entries: readonly VocabEntry[], sentences: Readonl
     const id = e.meanings.get(meaningKey("mymemory", "id"));
     const enDefinitions = e.meanings.get(meaningKey("dictionaryapi", "en"));
     const enTranslation = e.meanings.get(meaningKey("mymemory", "en"));
+    // An inflected form: its base word's definitions, when they are cached ("Bentuk turunan kata").
     const en =
       enDefinitions?.kind === "definitions"
-        ? definitionsLine(enDefinitions)
+        ? e.base?.payload
+          ? baseLine(e.base)
+          : definitionsLine(enDefinitions)
         : enTranslation?.kind === "translation"
           ? enTranslation.text
           : "";

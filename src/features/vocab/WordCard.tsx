@@ -6,7 +6,7 @@ import { audioOf, FullMeaning, PronounceButton } from "./dictionary/MeaningView"
 import { useMeaning } from "./dictionary/useMeaning";
 import { WORD_CARD_ATTR } from "./useWordCard";
 import { VOCAB_STATUS_LABELS, VOCAB_STATUSES, type VocabStatus, type VocabWord } from "./vocabRepo";
-import { DeleteWord, MeaningActions, NoteField } from "./wordParts";
+import { BaseWordView, DeleteWord, MeaningActions, NoteField } from "./wordParts";
 
 interface WordCardProps {
   anchor: Box;
@@ -31,6 +31,8 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
   const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden", left: 0, top: 0 });
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "Lihat kata dasar": the base word shown in place of the meanings.
+  const [baseWord, setBaseWord] = useState<string | null>(null);
   const flushNote = useRef<(() => Promise<void>) | null>(null);
   // What had the focus when the card opened (the book page): it gets it back when the card
   // closes with the focus inside, rather than the focus falling back to the top of the window.
@@ -56,7 +58,7 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
     );
     setStyle((old) => (old.left === left && old.top === top && old.visibility !== "hidden" ? old : { left, top }));
   }, [anchor]);
-  useLayoutEffect(place, [place, confirming, error]);
+  useLayoutEffect(place, [place, confirming, error, baseWord]);
   // Meanings come in after the card is placed: placed again when its size changes.
   useEffect(() => {
     const el = ref.current;
@@ -87,15 +89,19 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
       {...{ [WORD_CARD_ATTR]: "" }}
       role="dialog"
       aria-label={`Kata Vocab: ${word.word}`}
+      tabIndex={-1}
       style={style}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.preventDefault();
         e.stopPropagation(); // the Reader's Esc steps come after this one
         if (confirming) setConfirming(false);
-        else close();
+        else if (baseWord) {
+          setBaseWord(null);
+          ref.current?.focus();
+        } else close();
       }}
-      className="fixed z-40 flex max-h-[calc(100vh-16px)] w-[22rem] max-w-[calc(100vw-16px)] flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-panel p-3 text-ink shadow-lg"
+      className="fixed z-40 flex outline-none max-h-[calc(100vh-16px)] w-[22rem] max-w-[calc(100vw-16px)] flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-panel p-3 text-ink shadow-lg"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
@@ -131,7 +137,18 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
 
       <NoteField note={word.user_note} onSave={onSaveNote} aside={`${word.contexts} konteks`} flushRef={flushNote} />
 
-      {meaning.slots.length > 0 && <FullMeaning slots={meaning.slots} />}
+      {baseWord ? (
+        <BaseWordView
+          word={baseWord}
+          from={word.word}
+          onBack={() => {
+            setBaseWord(null);
+            ref.current?.focus();
+          }}
+        />
+      ) : (
+        meaning.slots.length > 0 && <FullMeaning slots={meaning.slots} onShowBase={setBaseWord} />
+      )}
 
       {error && (
         <p role="alert" className="text-caption text-red-600">
@@ -148,7 +165,7 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
         />
       ) : (
         <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-          <MeaningActions word={word.word} lang={word.lang} meaning={meaning} />
+          {baseWord ? <span /> : <MeaningActions word={word.word} lang={word.lang} meaning={meaning} />}
           <DeleteWord contexts={word.contexts} confirming={false} onConfirming={setConfirming} onDelete={() => {}} />
         </div>
       )}

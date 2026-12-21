@@ -8,7 +8,7 @@ import { useSentenceTranslation } from "./dictionary/useSentenceTranslation";
 import { STATUS_OPTIONS } from "./WordCard";
 import type { VocabEntry } from "./vocabList";
 import { deleteVocab, listContexts, onVocabChanged, setVocabNote, setVocabStatus, type VocabContext } from "./vocabRepo";
-import { DeleteWord, MeaningActions, NoteField, wordButton } from "./wordParts";
+import { BaseWordView, DeleteWord, MeaningActions, NoteField, wordButton } from "./wordParts";
 import { findOccurrences, wordIndex } from "./words";
 
 interface VocabDetailProps {
@@ -16,6 +16,8 @@ interface VocabDetailProps {
   onClose(): void;
   /** A context was clicked: open the Reader there. */
   onOpenContext(context: VocabContext): void;
+  /** "Lihat kata dasar" of a base word saved in Vocab too: its details open (true); else false. */
+  onOpenSaved(word: string, lang: string): boolean;
 }
 
 const dateFormat = new Intl.DateTimeFormat("id", { dateStyle: "medium" });
@@ -25,9 +27,15 @@ const dateFormat = new Intl.DateTimeFormat("id", { dateStyle: "medium" });
  * "Catatanku", every meaning in the cache with "Cari arti" and "Buka di browser", every place it
  * was saved from (click: the Reader at that place; "Terjemahkan" per sentence) and "Hapus kata".
  */
-export function VocabDetail({ entry, onClose, onOpenContext }: VocabDetailProps) {
+export function VocabDetail({ entry, onClose, onOpenContext, onOpenSaved }: VocabDetailProps) {
   const word = entry.word;
   const meaning = useMeaning(word.word, word.lang === "und" ? null : word.lang, { auto: false });
+  const [baseWord, setBaseWord] = useState<string | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const closeBase = () => {
+    setBaseWord(null);
+    asideRef.current?.focus();
+  };
   const [contexts, setContexts] = useState<VocabContext[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,18 +74,21 @@ export function VocabDetail({ entry, onClose, onOpenContext }: VocabDetailProps)
 
   return (
     <aside
+      ref={asideRef}
+      tabIndex={-1}
       aria-label={`Detail kata: ${word.word}`}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.preventDefault();
         e.stopPropagation();
         if (confirming) setConfirming(false);
+        else if (baseWord) closeBase();
         else {
           void flushNote.current?.();
           onClose();
         }
       }}
-      className="flex h-full w-[26rem] max-w-[45vw] shrink-0 flex-col border-l border-line bg-panel"
+      className="flex h-full w-[26rem] max-w-[45vw] shrink-0 flex-col border-l outline-none border-line bg-panel"
     >
       <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -125,8 +136,21 @@ export function VocabDetail({ entry, onClose, onOpenContext }: VocabDetailProps)
         />
 
         <section aria-label="Arti" className="flex flex-col gap-3">
-          {meaning.slots.length > 0 && <FullMeaning slots={meaning.slots} />}
-          <MeaningActions word={word.word} lang={word.lang} meaning={meaning} />
+          {baseWord ? (
+            <BaseWordView word={baseWord} from={word.word} onBack={closeBase} />
+          ) : (
+            <>
+              {meaning.slots.length > 0 && (
+                <FullMeaning
+                  slots={meaning.slots}
+                  onShowBase={(base) => {
+                    if (!onOpenSaved(base, "en")) setBaseWord(base);
+                  }}
+                />
+              )}
+              <MeaningActions word={word.word} lang={word.lang} meaning={meaning} />
+            </>
+          )}
         </section>
 
         <section aria-label="Konteks" className="flex flex-col gap-2">

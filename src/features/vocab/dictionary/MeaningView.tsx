@@ -7,7 +7,8 @@ import { LookupError } from "./types";
 import type { SlotState } from "./lookup";
 import { browserDictionaryName, browserDictionaryUrl } from "./sources";
 import type { DefinitionsPayload, Meaning } from "./types";
-import type { MeaningSlot } from "./useMeaning";
+import { ownDefinitions, RELATION_LABELS } from "./baseForm";
+import type { BaseMeaning, MeaningSlot } from "./useMeaning";
 
 /** Definitions shown per part of speech before "Lihat semua" (CLAUDE.md "Tampilan arti"). */
 export const DEFINITIONS_PER_POS = 3;
@@ -20,6 +21,15 @@ export const STATUS_TEXT: Readonly<Record<Exclude<SlotState["status"], "found" |
   offline: "Offline: arti belum tersedia",
   quota: "Kuota terjemahan harian habis",
   error: "Arti gagal dimuat. Coba lagi nanti.",
+};
+
+/** The base word's state, when its definitions are not there (the word's own are). */
+const BASE_STATUS_TEXT: Readonly<Record<Exclude<SlotState["status"], "found" | "loading">, string>> = {
+  not_found: "Arti kata dasar tidak ditemukan",
+  missing: "Arti kata dasar belum ada",
+  offline: "Offline: arti kata dasar belum tersedia",
+  quota: "Kuota habis: arti kata dasar belum tersedia",
+  error: "Arti kata dasar gagal dimuat. Coba lagi nanti.",
 };
 
 const smallButton =
@@ -153,7 +163,8 @@ function firstDefinition(p: DefinitionsPayload): { pos: string; text: string } |
 
 /** Whether "Selengkapnya" would show more than the compact rows. */
 export function hasMore(slots: readonly MeaningSlot[]): boolean {
-  return slots.some(({ state: s }) => {
+  return slots.some(({ state: s, base }) => {
+    if (base) return true;
     if (s.status !== "found") return false;
     if (s.payload.kind === "translation") return s.payload.alternatives.length > 0;
     const defs = s.payload.meanings.reduce((n, m) => n + m.definitions.length, 0);
@@ -190,6 +201,7 @@ export function CompactMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
               {s.payload.text}
             </span>
           );
+        else if (m.base) body = <CompactBase base={m.base} />;
         else {
           const d = firstDefinition(s.payload);
           body = (
@@ -216,8 +228,50 @@ export function CompactMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
   );
 }
 
-function PartOfSpeech({ meaning }: { meaning: Meaning }) {
-  const [all, setAll] = useState(false);
+/** "went → bentuk lampau dari **go**". */
+function ReferenceLine({ base, children }: { base: BaseMeaning; children?: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-caption text-muted">
+      <span className="min-w-0 truncate">
+        {base.of} → {RELATION_LABELS[base.relation]} <b className="font-semibold text-ink">{base.word}</b>
+      </span>
+      {children}
+    </span>
+  );
+}
+
+const BaseMessage = ({ state }: { state: SlotState }) =>
+  state.status === "found" || state.status === "loading" ? null : (
+    <span className="text-caption text-muted" title={state.status === "error" ? state.message : undefined}>
+      {BASE_STATUS_TEXT[state.status]}
+    </span>
+  );
+
+/** The popup's English row of an inflected form: the pointer, then the base word's first definition. */
+function CompactBase({ base }: { base: BaseMeaning }) {
+  const s = base.state;
+  const d = s.status === "found" && s.payload.kind === "definitions" ? firstDefinition(s.payload) : null;
+  return (
+    <span className="flex w-full min-w-0 flex-col">
+      <span className="flex h-5 items-center">
+        <ReferenceLine base={base} />
+      </span>
+      {s.status === "loading" ? (
+        <Skeleton lines={2} />
+      ) : d ? (
+        <span className="line-clamp-2">
+          {d.pos && <em className="text-caption text-muted">{d.pos} </em>}
+          {d.text}
+        </span>
+      ) : (
+        <BaseMessage state={s} />
+      )}
+    </span>
+  );
+}
+
+function PartOfSpeech({ meaning, expanded = false }: { meaning: Meaning; expanded?: boolean }) {
+  const [all, setAll] = useState(expanded);
   const shown = all ? meaning.definitions : meaning.definitions.slice(0, DEFINITIONS_PER_POS);
   const hidden = meaning.definitions.length - shown.length;
   return (
@@ -254,7 +308,17 @@ function PartOfSpeech({ meaning }: { meaning: Meaning }) {
  * definitions grouped by part of speech, 3 each before "Lihat semua", examples in italics,
  * synonyms as chips. A meaning that failed says so; the others still show.
  */
-export function FullMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
+export function FullMeaning({
+  slots,
+  expanded = false,
+  onShowBase,
+}: {
+  slots: readonly MeaningSlot[];
+  /** Every definition at once ("Lihat kata dasar" shows a base word whole). */
+  expanded?: boolean;
+  /** "Lihat kata dasar" (word card, Vocab details). */
+  onShowBase?: (word: string) => void;
+}) {
   const shared = sharedStatus(slots);
   if (shared) {
     return shared.status === "missing" ? (
@@ -267,7 +331,7 @@ export function FullMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
   }
   return (
     <div className="flex flex-col gap-3">
-      {slots.map(({ slot, state: s }) => (
+      {slots.map(({ slot, state: s, base }) => (
         <section key={slot.label} className="flex gap-2" aria-label={slot.label === "ID" ? "Arti Indonesia" : "Arti Inggris"}>
           <LangLabel label={slot.label} />
           <div className="flex min-w-0 flex-1 flex-col gap-2 leading-5">
@@ -284,19 +348,59 @@ export function FullMeaning({ slots }: { slots: readonly MeaningSlot[] }) {
               </>
             ) : (
               <>
-                {s.payload.phonetic && (
-                  <p className="flex items-center gap-1.5 text-caption text-muted">
-                    {s.payload.phonetic}
-                      </p>
+                {s.payload.phonetic && <p className="flex items-center gap-1.5 text-caption text-muted">{s.payload.phonetic}</p>}
+                {base ? (
+                  <BaseDefinitions base={base} own={ownDefinitions(s.payload)} onShowBase={onShowBase} />
+                ) : (
+                  s.payload.meanings.map((m) => <PartOfSpeech key={m.partOfSpeech} meaning={m} expanded={expanded} />)
                 )}
-                {s.payload.meanings.map((m) => (
-                  <PartOfSpeech key={m.partOfSpeech} meaning={m} />
-                ))}
               </>
             )}
           </div>
         </section>
       ))}
     </div>
+  );
+}
+
+/**
+ * An inflected form (CLAUDE.md "Bentuk turunan kata"): "went → bentuk lampau dari go", the base
+ * word's definitions, then what the word means on its own, if anything ("Arti lain went").
+ */
+function BaseDefinitions({
+  base,
+  own,
+  onShowBase,
+}: {
+  base: BaseMeaning;
+  own: DefinitionsPayload | null;
+  onShowBase?: (word: string) => void;
+}) {
+  const s = base.state;
+  return (
+    <>
+      <ReferenceLine base={base}>
+        {onShowBase && (
+          <button type="button" className={smallButton} onClick={() => onShowBase(base.word)}>
+            Lihat kata dasar
+          </button>
+        )}
+      </ReferenceLine>
+      {s.status === "loading" ? (
+        <Skeleton lines={3} />
+      ) : s.status === "found" && s.payload.kind === "definitions" ? (
+        s.payload.meanings.map((m) => <PartOfSpeech key={m.partOfSpeech} meaning={m} />)
+      ) : (
+        <BaseMessage state={s} />
+      )}
+      {own && (
+        <div className="flex flex-col gap-2 border-t border-line pt-2">
+          <p className="text-caption font-medium text-muted">Arti lain “{base.of}”</p>
+          {own.meanings.map((m) => (
+            <PartOfSpeech key={m.partOfSpeech} meaning={m} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }

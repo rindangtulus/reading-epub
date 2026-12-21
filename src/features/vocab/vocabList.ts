@@ -1,4 +1,5 @@
 import { foldForSearch } from "../library/listing";
+import { RELATION_LABELS, type BaseRelation } from "./dictionary/baseForm";
 import { slotsFor } from "./dictionary/sources";
 import type { DefinitionsPayload, DictPayload, DictSource, MeaningLanguages } from "./dictionary/types";
 import type { VocabStatus, VocabWord } from "./vocabRepo";
@@ -10,6 +11,17 @@ export interface VocabEntry {
   books: ReadonlyArray<{ id: number; title: string }>;
   /** Found meanings, by `${source}|${target language}`. */
   meanings: ReadonlyMap<string, DictPayload>;
+  /**
+   * The English definitions only point to another word ("simple past of go"): that word, and
+   * its definitions when they are in the cache (CLAUDE.md "Bentuk turunan kata").
+   */
+  base?: VocabBase;
+}
+
+export interface VocabBase {
+  word: string;
+  relation: BaseRelation;
+  payload: DefinitionsPayload | null;
 }
 
 export const meaningKey = (source: DictSource, target: string) => `${source}|${target}`;
@@ -23,7 +35,18 @@ export function definitionsLine(p: DefinitionsPayload, max = Infinity): string {
     .join("; ");
 }
 
-const payloadText = (p: DictPayload) => (p.kind === "translation" ? p.text : definitionsLine(p, 1));
+/**
+ * The English meaning of an inflected form: "bentuk lampau dari go — verb: To move…" (the base
+ * word's definitions, `max` parts of speech), or just the pointer when they are not cached.
+ */
+export function baseLine(base: VocabBase, max = Infinity): string {
+  const head = `${RELATION_LABELS[base.relation]} ${base.word}`;
+  const defs = base.payload ? definitionsLine(base.payload, max) : "";
+  return defs ? `${head} — ${defs}` : head;
+}
+
+const payloadText = (p: DictPayload, base?: VocabBase) =>
+  p.kind === "translation" ? p.text : base ? baseLine(base, 1) : definitionsLine(p, 1);
 
 /**
  * The meaning shown in the list: the meanings "Bahasa arti" asks for, in its order (ID, then EN),
@@ -33,9 +56,9 @@ export function shortMeaning(entry: VocabEntry, languages: MeaningLanguages): st
   const wanted = slotsFor(entry.word.lang, languages).map((s) => meaningKey(s.source, s.to));
   for (const key of wanted) {
     const p = entry.meanings.get(key);
-    if (p) return payloadText(p);
+    if (p) return payloadText(p, entry.base);
   }
-  for (const p of entry.meanings.values()) return payloadText(p);
+  for (const p of entry.meanings.values()) return payloadText(p, entry.base);
   return entry.word.user_note?.trim() || null;
 }
 

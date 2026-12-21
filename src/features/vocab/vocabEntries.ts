@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listSavedWordMeanings } from "./dictionary/dictionaryCache";
+import { findBaseForm, type BaseForm } from "./dictionary/baseForm";
+import { getCachedMany, listSavedWordMeanings } from "./dictionary/dictionaryCache";
 import type { DictPayload } from "./dictionary/types";
 import { buildVocabCsv, csvFileName } from "./vocabCsv";
-import { meaningKey, type VocabEntry } from "./vocabList";
+import { meaningKey, type VocabBase, type VocabEntry } from "./vocabList";
 import { listAllVocab, listWordBooks, listWordSentences } from "./vocabRepo";
 
 /** Every saved word with its books and cached meanings (three queries, joined here). */
@@ -21,11 +22,35 @@ export async function loadVocabEntries(): Promise<VocabEntry[]> {
     map.set(meaningKey(m.source, m.target_lang), m.payload);
     meaningsOf.set(key, map);
   }
-  return words.map((word) => ({
+  const entries: VocabEntry[] = words.map((word) => ({
     word,
     books: booksOf.get(word.id) ?? [],
     meanings: meaningsOf.get(`${word.word}\u0000${word.lang}`) ?? new Map(),
   }));
+
+  // Inflected forms: their base words' definitions, from the cache only (one query).
+  const forms = new Map<VocabEntry, BaseForm>();
+  for (const e of entries) {
+    const en = e.meanings.get(meaningKey("dictionaryapi", "en"));
+    const form = en ? findBaseForm(e.word.word, en) : null;
+    if (form) forms.set(e, form);
+  }
+  if (!forms.size) return entries;
+  const cached = await getCachedMany(
+    [...forms.values()].map((f) => f.base),
+    { lang: "en", target_lang: "en", source: "dictionaryapi" },
+  );
+  return entries.map((e) => {
+    const form = forms.get(e);
+    if (!form) return e;
+    const hit = cached.get(form.base);
+    const base: VocabBase = {
+      word: form.base,
+      relation: form.relation,
+      payload: hit?.status === "found" && hit.payload.kind === "definitions" ? hit.payload : null,
+    };
+    return { ...e, base };
+  });
 }
 
 /**
