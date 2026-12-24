@@ -38,11 +38,10 @@ import { useSpineStyle, type SpineStyle } from "./librarySettings";
 import { formatProgress } from "./listing";
 import { displayWithGap, dropTargetAt, moveDropTarget, plainDisplay, type ShelfDisplay } from "./shelfDrag";
 import {
-  GOLD,
+  COVER_OPACITY,
   isShelfKey,
-  LABEL_ALPHA,
-  LABEL_COLOR,
   moveOnShelf,
+  PALE_GOLD,
   PLANK_BOTTOM,
   PLANK_HEIGHT,
   PLANK_TOP,
@@ -52,6 +51,7 @@ import {
   SHELF_TOP_SPACE,
   SPINE_MAX_HEIGHT,
   spineHeight,
+  spineLettering,
   spineRibs,
   spineWidth,
   WOOD_DARK,
@@ -98,13 +98,6 @@ const WOOD: CSSProperties = {
  * scrolling stutter.
  */
 const SPINE_RADIUS = "3px 3px 2px 2px / 5px 5px 2px 2px";
-const GOLD_LINE = "rgba(227,194,122,0.6)";
-const LABEL: CSSProperties = {
-  backgroundColor: `${LABEL_COLOR}${Math.round(LABEL_ALPHA * 255).toString(16).padStart(2, "0")}`,
-  color: GOLD,
-  border: `1px solid ${GOLD_LINE}`,
-  borderRadius: 1,
-};
 /** Height of the head/tail decor (gold tooling and one or two raised bands), px. */
 const DECOR_HEIGHT = [0, 22, 32];
 const DECOR_HEAD = ["", spineHead1, spineHead2];
@@ -119,13 +112,13 @@ const decorStyle = (head: number, tail: number): CSSProperties => ({
   backgroundPosition: "top, bottom, 0 0",
   backgroundRepeat: "no-repeat",
 });
-/** Decor and label styles by bands at the head and the tail ("12": one, then two), made once. */
+/** Decor and lettering-area styles by bands at the head and the tail ("12": one, then two). */
 const DECOR: Record<string, CSSProperties> = {};
-const LABEL_AT: Record<string, CSSProperties> = {};
+const LETTERING_AT: Record<string, CSSProperties> = {};
 for (const head of [1, 2]) {
   for (const tail of [1, 2]) {
     DECOR[`${head}${tail}`] = decorStyle(head, tail);
-    LABEL_AT[`${head}${tail}`] = { ...LABEL, marginTop: DECOR_HEIGHT[head], marginBottom: DECOR_HEIGHT[tail] };
+    LETTERING_AT[`${head}${tail}`] = { marginTop: DECOR_HEIGHT[head], marginBottom: DECOR_HEIGHT[tail] };
   }
 }
 
@@ -764,6 +757,8 @@ const Spine = memo(function Spine({
   const reading = book.progress > 0 && book.progress < 1;
   const { top, bottom } = spineRibs(book.id);
   const bands = `${top}${bottom}`;
+  // Gold lettering, no label: pale gold on a darkened cover slice, else chosen for the color.
+  const lettering = cover ? PALE_GOLD : spineLettering(book.spine_color);
   return (
     <div
       id={overlay ? undefined : spineId(book.id)}
@@ -805,7 +800,7 @@ const Spine = memo(function Spine({
           (selected ? "outline-2 outline-offset-1 outline-accent " : "") +
           (isMissing ? "opacity-40" : "")
         }
-        style={{ background: cover ? "#000" : book.spine_color, borderRadius: SPINE_RADIUS }}
+        style={{ background: cover ? "#000" : book.spine_color, color: lettering, borderRadius: SPINE_RADIUS }}
       >
         {cover && (
           <img
@@ -813,13 +808,14 @@ const Spine = memo(function Spine({
             alt=""
             loading="lazy"
             draggable={false}
-            className="absolute inset-0 h-full w-full object-cover opacity-75"
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ opacity: COVER_OPACITY }}
           />
         )}
         <span aria-hidden className="absolute inset-0" style={DECOR[bands]} />
         <div
           className="relative mx-[3px] flex min-h-0 flex-1 flex-col items-center overflow-hidden py-[6px]"
-          style={LABEL_AT[bands]}
+          style={LETTERING_AT[bands]}
         >
           <span
             className="min-h-0 flex-1 overflow-hidden font-semibold text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"

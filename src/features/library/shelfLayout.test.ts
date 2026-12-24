@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, fromHex } from "../../lib/color";
+import { contrastRatio, fromHex, readableTextColor } from "../../lib/color";
 import { BYTES_PER_PAGE } from "./detail/bookInfo";
 import {
+  COVER_OPACITY,
   GOLD,
-  LABEL_ALPHA,
-  LABEL_COLOR,
+  PALE_GOLD,
   layoutShelves,
   moveOnShelf,
   PLANK_BOTTOM,
@@ -14,6 +14,7 @@ import {
   SPINE_GAP,
   SPINE_MAX_HEIGHT,
   spineHeight,
+  spineLettering,
   spineRibs,
   spineWidth,
   WOOD_DARK,
@@ -139,13 +140,20 @@ describe("shelf colors", () => {
     }
   });
 
-  it("gold lettering on the label reads over any spine (≥ 4.5:1)", () => {
-    const label = fromHex(LABEL_COLOR);
-    for (const spine of ["#FFFFFF", "#000000", "#FFFF00", "#3BA9D3"]) {
-      const base = fromHex(spine);
-      const mix = (i: number) => Math.round(label[i] * LABEL_ALPHA + base[i] * (1 - LABEL_ALPHA));
-      const over = [mix(0), mix(1), mix(2)] as const;
-      expect(contrastRatio(fromHex(GOLD), over), spine).toBeGreaterThanOrEqual(4.5);
+  it("pale gold reads on any cover slice, even a white one, darkened over black (≥ 4.5:1)", () => {
+    const white = Math.round(255 * COVER_OPACITY);
+    expect(contrastRatio(fromHex(PALE_GOLD), [white, white, white])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("plain spines: gold when it reads, else pale gold, else the better of white or dark", () => {
+    expect(spineLettering("#1A1A1A")).toBe(GOLD);
+    expect(spineLettering("#606060")).toBe(PALE_GOLD);
+    expect(spineLettering("#F4ECD8")).toBe("#1A1A1A");
+    for (let i = 0; i < 4096; i++) {
+      const hex = "#" + [i >> 8, (i >> 4) & 15, i & 15].map((c) => (c * 17).toString(16).padStart(2, "0")).join("");
+      // ≥ 4.5:1, unless even white or dark can't reach it on that color (e.g. #0077DD).
+      const best = contrastRatio(fromHex(readableTextColor(hex)), fromHex(hex));
+      expect(contrastRatio(fromHex(spineLettering(hex)), fromHex(hex)), hex).toBeGreaterThanOrEqual(Math.min(4.5, best));
     }
   });
 });
