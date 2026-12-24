@@ -39,7 +39,7 @@ import { formatProgress } from "./listing";
 import { displayWithGap, dropTargetAt, moveDropTarget, plainDisplay, type ShelfDisplay } from "./shelfDrag";
 import {
   COVER_OPACITY,
-  coverLettering,
+  LETTERING,
   isShelfKey,
   moveOnShelf,
   PLANK_BOTTOM,
@@ -51,7 +51,6 @@ import {
   SHELF_TOP_SPACE,
   SPINE_MAX_HEIGHT,
   spineHeight,
-  spineLettering,
   spineRibs,
   spineWidth,
   WOOD_DARK,
@@ -757,8 +756,6 @@ const Spine = memo(function Spine({
   const reading = book.progress > 0 && book.progress < 1;
   const { top, bottom } = spineRibs(book.id);
   const bands = `${top}${bottom}`;
-  // Gold lettering, no label: chosen for the spine's color (a cover slice: its dominant color, dimmed).
-  const lettering = cover ? coverLettering(book.spine_color) : spineLettering(book.spine_color);
   return (
     <div
       id={overlay ? undefined : spineId(book.id)}
@@ -800,7 +797,7 @@ const Spine = memo(function Spine({
           (selected ? "outline-2 outline-offset-1 outline-accent " : "") +
           (isMissing ? "opacity-40" : "")
         }
-        style={{ background: cover ? "#000" : book.spine_color, color: lettering, borderRadius: SPINE_RADIUS }}
+        style={{ background: cover ? "#000" : book.spine_color, color: LETTERING, borderRadius: SPINE_RADIUS }}
       >
         {cover && (
           <img

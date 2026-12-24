@@ -1,5 +1,4 @@
 /** Pure layout, sizing and keyboard helpers for the Shelf view (CLAUDE.md "Library" > "Shelf"). */
-import { contrastRatio, fromHex, readableTextColor, toHex } from "../../lib/color";
 import { BYTES_PER_PAGE } from "./detail/bookInfo";
 
 /** Wood and plank colors (dark in every theme), and the ribbon of books being read. */
@@ -10,41 +9,10 @@ export const PLANK_BOTTOM = "#47301F";
 /** Bright enough to stand out on the wood and the planks (≥ 3:1, tested). */
 export const RIBBON = "#FF5A5A";
 
-/** Leather-bound look: gold lettering straight on the spine, no label (tested ≥ 4.5:1). */
-export const GOLD = "#E3C27A";
-export const PALE_GOLD = "#F2DFB0";
+/** Leather-bound look: one light cream for all lettering, straight on the spine (no label, no outline). */
+export const LETTERING = "#FFF5E1";
 /** A cover slice keeps most of its color: shown at this opacity over black. */
 export const COVER_OPACITY = 0.62;
-
-/**
- * Lettering on a cover slice, from the cover's dominant color as it shows on the spine. Only an
- * estimate: the slice can differ from the cover's dominant color.
- */
-export function coverLettering(dominant: string): string {
-  const [r, g, b] = fromHex(dominant);
-  return spineLettering(toHex([r * COVER_OPACITY, g * COVER_OPACITY, b * COVER_OPACITY]));
-}
-
-const lettering = new Map<string, string>();
-
-/**
- * Lettering on a plain spine: gold when it reads (≥ 4.5:1), else pale gold, else white or dark,
- * whichever reads better.
- */
-export function spineLettering(spineColor: string): string {
-  let color = lettering.get(spineColor);
-  if (color === undefined) {
-    const bg = fromHex(spineColor);
-    color =
-      contrastRatio(fromHex(GOLD), bg) >= 4.5
-        ? GOLD
-        : contrastRatio(fromHex(PALE_GOLD), bg) >= 4.5
-          ? PALE_GOLD
-          : readableTextColor(spineColor);
-    lettering.set(spineColor, color);
-  }
-  return color;
-}
 
 export const SPINE_MIN_WIDTH = 28;
 export const SPINE_MAX_WIDTH = 64;

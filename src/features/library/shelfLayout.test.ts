@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, fromHex, readableTextColor } from "../../lib/color";
+import { contrastRatio, fromHex } from "../../lib/color";
 import { BYTES_PER_PAGE } from "./detail/bookInfo";
 import {
-  COVER_OPACITY,
-  coverLettering,
-  GOLD,
-  PALE_GOLD,
   layoutShelves,
   moveOnShelf,
   PLANK_BOTTOM,
@@ -15,7 +11,6 @@ import {
   SPINE_GAP,
   SPINE_MAX_HEIGHT,
   spineHeight,
-  spineLettering,
   spineRibs,
   spineWidth,
   WOOD_DARK,
@@ -138,25 +133,6 @@ describe("shelf colors", () => {
   it("the ribbon stands out on the wood and the planks (≥ 3:1, WCAG non-text contrast)", () => {
     for (const bg of [WOOD_DARK, WOOD_LIGHT, PLANK_TOP, PLANK_BOTTOM]) {
       expect(contrastRatio(fromHex(RIBBON), fromHex(bg)), bg).toBeGreaterThanOrEqual(3);
-    }
-  });
-
-  it("cover slices: lettering chosen for the dominant color as dimmed on the spine", () => {
-    expect(coverLettering("#1A1A1A")).toBe(GOLD);
-    expect(coverLettering("#FFFFFF")).toBe("#1A1A1A");
-    const white = Math.round(255 * COVER_OPACITY);
-    expect(coverLettering("#FFFFFF")).toBe(spineLettering(`#${white.toString(16).repeat(3)}`));
-  });
-
-  it("plain spines: gold when it reads, else pale gold, else the better of white or dark", () => {
-    expect(spineLettering("#1A1A1A")).toBe(GOLD);
-    expect(spineLettering("#606060")).toBe(PALE_GOLD);
-    expect(spineLettering("#F4ECD8")).toBe("#1A1A1A");
-    for (let i = 0; i < 4096; i++) {
-      const hex = "#" + [i >> 8, (i >> 4) & 15, i & 15].map((c) => (c * 17).toString(16).padStart(2, "0")).join("");
-      // ≥ 4.5:1, unless even white or dark can't reach it on that color (e.g. #0077DD).
-      const best = contrastRatio(fromHex(readableTextColor(hex)), fromHex(hex));
-      expect(contrastRatio(fromHex(spineLettering(hex)), fromHex(hex)), hex).toBeGreaterThanOrEqual(Math.min(4.5, best));
     }
   });
 });
