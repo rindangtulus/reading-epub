@@ -9,6 +9,14 @@ export const PLANK_BOTTOM = "#47301F";
 /** Bright enough to stand out on the wood and the planks (≥ 3:1, tested). */
 export const RIBBON = "#FF5A5A";
 
+/**
+ * Leather-bound look: every spine has a dark title label (this color at LABEL_ALPHA over the
+ * spine) with gold lettering and tooling. Gold on the label stays ≥ 4.5:1 over any spine (tested).
+ */
+export const LABEL_COLOR = "#140E0A";
+export const LABEL_ALPHA = 0.88;
+export const GOLD = "#E3C27A";
+
 export const SPINE_MIN_WIDTH = 28;
 export const SPINE_MAX_WIDTH = 64;
 /** Height of a spine at 100%, px. */
@@ -52,6 +60,12 @@ function hashFraction(id: number): number {
 /** Spine height: 82–100% of the shelf, random-looking but always the same for a book. */
 export function spineHeight(id: number): number {
   return Math.round(SPINE_MAX_HEIGHT * (0.82 + 0.18 * hashFraction(id)));
+}
+
+/** Raised bands above and below a spine's label: one or two at each end, always the same for a book. */
+export function spineRibs(id: number): { top: number; bottom: number } {
+  const f = hashFraction(id ^ 0x5bd1e995);
+  return { top: f < 0.5 ? 2 : 1, bottom: f < 0.25 || f >= 0.75 ? 2 : 1 };
 }
 
 export interface ShelfLayout {

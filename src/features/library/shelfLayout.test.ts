@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { contrastRatio, fromHex } from "../../lib/color";
 import { BYTES_PER_PAGE } from "./detail/bookInfo";
 import {
+  GOLD,
+  LABEL_ALPHA,
+  LABEL_COLOR,
   layoutShelves,
   moveOnShelf,
   PLANK_BOTTOM,
@@ -11,6 +14,7 @@ import {
   SPINE_GAP,
   SPINE_MAX_HEIGHT,
   spineHeight,
+  spineRibs,
   spineWidth,
   WOOD_DARK,
   WOOD_LIGHT,
@@ -133,5 +137,29 @@ describe("shelf colors", () => {
     for (const bg of [WOOD_DARK, WOOD_LIGHT, PLANK_TOP, PLANK_BOTTOM]) {
       expect(contrastRatio(fromHex(RIBBON), fromHex(bg)), bg).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("gold lettering on the label reads over any spine (≥ 4.5:1)", () => {
+    const label = fromHex(LABEL_COLOR);
+    for (const spine of ["#FFFFFF", "#000000", "#FFFF00", "#3BA9D3"]) {
+      const base = fromHex(spine);
+      const mix = (i: number) => Math.round(label[i] * LABEL_ALPHA + base[i] * (1 - LABEL_ALPHA));
+      const over = [mix(0), mix(1), mix(2)] as const;
+      expect(contrastRatio(fromHex(GOLD), over), spine).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe("spineRibs", () => {
+  it("one or two bands at each end, the same every time, and varied across books", () => {
+    const seen = new Set<string>();
+    for (let id = 1; id <= 200; id++) {
+      const ribs = spineRibs(id);
+      expect(spineRibs(id)).toEqual(ribs);
+      expect([1, 2]).toContain(ribs.top);
+      expect([1, 2]).toContain(ribs.bottom);
+      seen.add(`${ribs.top}-${ribs.bottom}`);
+    }
+    expect(seen.size).toBe(4);
   });
 });

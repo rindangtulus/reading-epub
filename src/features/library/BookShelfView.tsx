@@ -25,6 +25,11 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import spineHead1 from "../../assets/shelf/spine-head-1.png";
+import spineHead2 from "../../assets/shelf/spine-head-2.png";
+import spineShading from "../../assets/shelf/spine-shading.png";
+import spineTail1 from "../../assets/shelf/spine-tail-1.png";
+import spineTail2 from "../../assets/shelf/spine-tail-2.png";
 import { useHoverPauseWhileScrolling } from "../../lib/useHoverPauseWhileScrolling";
 import type { BookListViewHandle } from "./BookListView";
 import { useCoverSrc } from "./BookThumb";
@@ -33,7 +38,10 @@ import { useSpineStyle, type SpineStyle } from "./librarySettings";
 import { formatProgress } from "./listing";
 import { displayWithGap, dropTargetAt, moveDropTarget, plainDisplay, type ShelfDisplay } from "./shelfDrag";
 import {
+  GOLD,
   isShelfKey,
+  LABEL_ALPHA,
+  LABEL_COLOR,
   moveOnShelf,
   PLANK_BOTTOM,
   PLANK_HEIGHT,
@@ -44,6 +52,7 @@ import {
   SHELF_TOP_SPACE,
   SPINE_MAX_HEIGHT,
   spineHeight,
+  spineRibs,
   spineWidth,
   WOOD_DARK,
   WOOD_LIGHT,
@@ -83,9 +92,42 @@ const WOOD: CSSProperties = {
   ].join(", "),
 };
 
-/** Light text: white bands and edge; dark text: dark ones. */
-const tint = (textColor: string, alpha: number) =>
-  textColor.toUpperCase() === "#FFFFFF" ? `rgba(255,255,255,${alpha})` : `rgba(26,26,26,${alpha})`;
+/**
+ * A leather-bound spine (CLAUDE.md "Shelf" > Punggung buku): solid fills and borders plus a few
+ * small shared images. With hundreds of spines on screen, gradients and shadows per spine made
+ * scrolling stutter.
+ */
+const SPINE_RADIUS = "3px 3px 2px 2px / 5px 5px 2px 2px";
+const GOLD_LINE = "rgba(227,194,122,0.6)";
+const LABEL: CSSProperties = {
+  backgroundColor: `${LABEL_COLOR}${Math.round(LABEL_ALPHA * 255).toString(16).padStart(2, "0")}`,
+  color: GOLD,
+  border: `1px solid ${GOLD_LINE}`,
+  borderRadius: 1,
+};
+/** Height of the head/tail decor (gold tooling and one or two raised bands), px. */
+const DECOR_HEIGHT = [0, 22, 32];
+const DECOR_HEAD = ["", spineHead1, spineHead2];
+const DECOR_TAIL = ["", spineTail1, spineTail2];
+/**
+ * The round of the spine, its tooling and its bands: shared images on one element (fewer
+ * elements per spine, and no gradient), by the number of bands at the head and at the tail.
+ */
+const decorStyle = (head: number, tail: number): CSSProperties => ({
+  backgroundImage: `url(${DECOR_HEAD[head]}), url(${DECOR_TAIL[tail]}), url(${spineShading})`,
+  backgroundSize: `100% ${DECOR_HEIGHT[head]}px, 100% ${DECOR_HEIGHT[tail]}px, 100% 100%`,
+  backgroundPosition: "top, bottom, 0 0",
+  backgroundRepeat: "no-repeat",
+});
+/** Decor and label styles by bands at the head and the tail ("12": one, then two), made once. */
+const DECOR: Record<string, CSSProperties> = {};
+const LABEL_AT: Record<string, CSSProperties> = {};
+for (const head of [1, 2]) {
+  for (const tail of [1, 2]) {
+    DECOR[`${head}${tail}`] = decorStyle(head, tail);
+    LABEL_AT[`${head}${tail}`] = { ...LABEL, marginTop: DECOR_HEIGHT[head], marginBottom: DECOR_HEIGHT[tail] };
+  }
+}
 
 const PLANK: CSSProperties = {
   height: PLANK_HEIGHT,
@@ -720,9 +762,8 @@ const Spine = memo(function Spine({
 }: SpineProps) {
   const cover = useCoverSrc(style === "cover" ? book.cover_file : null);
   const reading = book.progress > 0 && book.progress < 1;
-  // On a cover slice the text is white over a dark gradient; on a plain color it's the color
-  // chosen for contrast when the book was imported.
-  const textColor = cover ? "#FFFFFF" : book.spine_text_color;
+  const { top, bottom } = spineRibs(book.id);
+  const bands = `${top}${bottom}`;
   return (
     <div
       id={overlay ? undefined : spineId(book.id)}
@@ -760,51 +801,41 @@ const Spine = memo(function Spine({
       <div
         data-book-thumb={book.id}
         className={
-          "relative flex h-full w-full flex-col items-center overflow-hidden rounded-[2px] " +
+          "relative flex h-full w-full flex-col overflow-hidden " +
           (selected ? "outline-2 outline-offset-1 outline-accent " : "") +
           (isMissing ? "opacity-40" : "")
         }
-        style={{
-          background: cover ? "#000" : book.spine_color,
-          color: textColor,
-          // Rounded spine: a light left edge and a dark right one. Solid borders and fills only:
-          // with hundreds of spines on screen, gradients and shadows made scrolling stutter.
-          borderLeft: "1px solid rgba(255,255,255,0.16)",
-          borderRight: "3px solid rgba(0,0,0,0.32)",
-        }}
+        style={{ background: cover ? "#000" : book.spine_color, borderRadius: SPINE_RADIUS }}
       >
-        {/* A cover slice, darkened (over the black spine) so the white text reads. */}
         {cover && (
           <img
             src={cover}
             alt=""
             loading="lazy"
             draggable={false}
-            className="absolute inset-0 h-full w-full object-cover opacity-45"
+            className="absolute inset-0 h-full w-full object-cover opacity-75"
           />
         )}
-        {/* Hardcover bands: two thin lines at the top and the bottom (double borders, one element). */}
-        <span
-          aria-hidden
-          className="absolute inset-x-0 top-2 bottom-2"
-          style={{ borderTop: `4px double ${tint(textColor, 0.4)}`, borderBottom: `4px double ${tint(textColor, 0.4)}` }}
-        />
-
-        <span
-          className="relative mt-4 min-h-0 flex-1 overflow-hidden font-semibold text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
-          style={{ fontSize: width >= 44 ? 14 : 12, lineHeight: 1.15 }}
+        <span aria-hidden className="absolute inset-0" style={DECOR[bands]} />
+        <div
+          className="relative mx-[3px] flex min-h-0 flex-1 flex-col items-center overflow-hidden py-[6px]"
+          style={LABEL_AT[bands]}
         >
-          {book.title}
-        </span>
-        {book.author && (
           <span
-            className="relative mt-2 mb-4 max-h-[38%] shrink-0 overflow-hidden text-ellipsis whitespace-nowrap opacity-85 [writing-mode:vertical-rl]"
-            style={{ fontSize: 10, lineHeight: 1.15 }}
+            className="min-h-0 flex-1 overflow-hidden font-semibold text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
+            style={{ fontSize: width >= 44 ? 14 : 12, lineHeight: 1.15 }}
           >
-            {book.author}
+            {book.title}
           </span>
-        )}
-        {!book.author && <span className="mb-4" />}
+          {book.author && (
+            <span
+              className="mt-2 max-h-[38%] shrink-0 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
+              style={{ fontSize: 10, lineHeight: 1.15 }}
+            >
+              {book.author}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
