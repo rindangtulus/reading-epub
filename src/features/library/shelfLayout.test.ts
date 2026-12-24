@@ -9,7 +9,10 @@ import {
   RIBBON,
   SHELF_PADDING_X,
   SPINE_GAP,
+  MAX_BOOKS_PER_SHELF,
   SPINE_MAX_HEIGHT,
+  SPINE_MAX_WIDTH,
+  SPINE_MIN_WIDTH,
   spineHeight,
   spineRibs,
   spineWidth,
@@ -20,22 +23,23 @@ import {
 const pages = (n: number) => n * BYTES_PER_PAGE;
 
 describe("spineWidth", () => {
-  it("28px for short books, 64px for long ones, growing in between", () => {
-    expect(spineWidth(pages(10), null)).toBe(28);
-    expect(spineWidth(pages(40), null)).toBe(28);
-    expect(spineWidth(pages(1200), null)).toBe(64);
-    expect(spineWidth(pages(5000), null)).toBe(64);
+  it("40px for short books, 90px for long ones, growing in between", () => {
+    expect([SPINE_MIN_WIDTH, SPINE_MAX_WIDTH]).toEqual([40, 90]);
+    expect(spineWidth(pages(10), null)).toBe(40);
+    expect(spineWidth(pages(40), null)).toBe(40);
+    expect(spineWidth(pages(1200), null)).toBe(90);
+    expect(spineWidth(pages(5000), null)).toBe(90);
     const mid = [60, 150, 300, 600, 1000].map((n) => spineWidth(pages(n), null));
     for (let i = 1; i < mid.length; i++) expect(mid[i]).toBeGreaterThan(mid[i - 1]);
-    expect(mid[0]).toBeGreaterThan(28);
-    expect(mid[4]).toBeLessThan(64);
+    expect(mid[0]).toBeGreaterThan(40);
+    expect(mid[4]).toBeLessThan(90);
   });
 
   it("falls back to the file size; nothing known: the narrowest", () => {
-    expect(spineWidth(0, pages(1200))).toBe(64);
+    expect(spineWidth(0, pages(1200))).toBe(90);
     expect(spineWidth(null, pages(300))).toBe(spineWidth(pages(300), null));
-    expect(spineWidth(0, 0)).toBe(28);
-    expect(spineWidth(null, null)).toBe(28);
+    expect(spineWidth(0, 0)).toBe(40);
+    expect(spineWidth(null, null)).toBe(40);
   });
 });
 
@@ -77,6 +81,17 @@ describe("layoutShelves", () => {
       { start: 1, end: 2 },
     ]);
     expect(layoutShelves([], 800).shelves).toEqual([]);
+  });
+
+  it("at most 15 books on a shelf, even when more would fit; the rest of the shelf stays empty", () => {
+    expect(MAX_BOOKS_PER_SHELF).toBe(15);
+    const l = layoutShelves(Array(40).fill(40), 5000);
+    expect(l.shelves).toEqual([
+      { start: 0, end: 15 },
+      { start: 15, end: 30 },
+      { start: 30, end: 40 },
+    ]);
+    expect(l.x[15]).toBe(0);
   });
 });
 

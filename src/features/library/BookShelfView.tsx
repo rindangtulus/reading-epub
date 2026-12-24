@@ -816,14 +816,14 @@ const Spine = memo(function Spine({
         >
           <span
             className="min-h-0 flex-1 overflow-hidden font-semibold text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
-            style={{ fontSize: width >= 44 ? 14 : 12, lineHeight: 1.15 }}
+            style={{ fontSize: width >= 60 ? 16 : 14, lineHeight: 1.15 }}
           >
             {book.title}
           </span>
           {book.author && (
             <span
               className="mt-2 max-h-[38%] shrink-0 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
-              style={{ fontSize: 10, lineHeight: 1.15 }}
+              style={{ fontSize: 11, lineHeight: 1.15 }}
             >
               {book.author}
             </span>

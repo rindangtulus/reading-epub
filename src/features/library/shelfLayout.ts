@@ -14,10 +14,12 @@ export const LETTERING = "#FFF5E1";
 /** A cover slice keeps most of its color: shown at this opacity over black. */
 export const COVER_OPACITY = 0.62;
 
-export const SPINE_MIN_WIDTH = 28;
-export const SPINE_MAX_WIDTH = 64;
+export const SPINE_MIN_WIDTH = 40;
+export const SPINE_MAX_WIDTH = 90;
 /** Height of a spine at 100%, px. */
-export const SPINE_MAX_HEIGHT = 200;
+export const SPINE_MAX_HEIGHT = 280;
+/** At most this many books on a shelf; the rest of a wide shelf stays empty. */
+export const MAX_BOOKS_PER_SHELF = 15;
 /** Space between spines on a shelf, px. */
 export const SPINE_GAP = 2;
 /** Horizontal padding of the shelves (each side), px. */
@@ -34,7 +36,7 @@ const LONG_PAGES = 1200;
 
 /**
  * Spine width from the book's length: pages estimated from `length_estimate` (else the file
- * size), on a log scale from 28px (≤ 40 pages) to 64px (≥ 1,200 pages).
+ * size), on a log scale from 40px (≤ 40 pages) to 90px (≥ 1,200 pages).
  */
 export function spineWidth(lengthEstimate: number | null, fileSize: number | null): number {
   const bytes = lengthEstimate && lengthEstimate > 0 ? lengthEstimate : fileSize && fileSize > 0 ? fileSize : 0;
@@ -76,7 +78,8 @@ export interface ShelfLayout {
 
 /**
  * Books flow left to right and move to the next shelf when they don't fit in `width` px
- * (padding included). A shelf always takes at least one book.
+ * (padding included) or the shelf already has MAX_BOOKS_PER_SHELF. A shelf always takes at
+ * least one book.
  */
 export function layoutShelves(widths: readonly number[], width: number): ShelfLayout {
   const available = Math.max(0, width - 2 * SHELF_PADDING_X);
@@ -87,7 +90,7 @@ export function layoutShelves(widths: readonly number[], width: number): ShelfLa
   let used = 0;
   for (let i = 0; i < widths.length; i++) {
     const w = widths[i];
-    if (i > start && used + SPINE_GAP + w > available) {
+    if (i > start && (used + SPINE_GAP + w > available || i - start >= MAX_BOOKS_PER_SHELF)) {
       shelves.push({ start, end: i });
       start = i;
       used = 0;
