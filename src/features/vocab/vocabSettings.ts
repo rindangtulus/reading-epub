@@ -34,7 +34,7 @@ export function useMeaningLanguages() {
   return useSetting<MeaningLanguages>(MEANING_LANGUAGES_KEY, "both", isMeaningLanguages);
 }
 
-/** Whether saved words without a meaning get one by themselves when online (default off). */
+/** Whether saved words without a meaning get one by themselves when online (default on). */
 export function useAutoFetchSetting() {
-  return useSetting(AUTO_FETCH_KEY, false, isBoolean);
+  return useSetting(AUTO_FETCH_KEY, true, isBoolean);
 }
