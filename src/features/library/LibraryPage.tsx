@@ -10,6 +10,9 @@ import { BookGridView } from "./BookGridView";
 import { BookShelfView } from "./BookShelfView";
 import { BookListView, type BookListViewHandle } from "./BookListView";
 import { BookDetailDialog } from "./detail/BookDetailDialog";
+import { isCollectionFilter } from "./collections/collections";
+import { ManageCollectionsDialog } from "./collections/ManageCollectionsDialog";
+import { useCollections } from "./collections/useCollections";
 import type { BookSummary } from "./booksRepo";
 import { primaryButton, secondaryButton } from "./buttons";
 import { ImportStatus } from "./ImportStatus";
@@ -20,6 +23,8 @@ import type { LibraryApi } from "./useLibrary";
 import type { SidebarTab } from "../reader/ReaderSidebar";
 
 type LibraryView = "list" | "grid" | "shelf";
+
+const EMPTY_POSITIONS: ReadonlyMap<number, number> = new Map();
 
 const VIEW_OPTIONS: ReadonlyArray<SegmentOption<LibraryView>> = [
   { value: "list", label: "List", icon: <IconViewList width={16} height={16} /> },
@@ -52,6 +57,22 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
   const [view, setView, viewLoaded] = useSetting<LibraryView>("library.view", "list", isView);
   const [sort, setSort] = useSetting("library.sort", DEFAULT_SORT, isSortState);
   const [query, setQuery] = useState("");
+  // Koleksi (CLAUDE.md "Library" > Koleksi): the filter is remembered; a deleted collection
+  // falls back to all books.
+  const collections = useCollections();
+  const [storedCollection, setCollectionId, collectionLoaded] = useSetting<number | null>(
+    "library.collection",
+    null,
+    isCollectionFilter,
+  );
+  const [managing, setManaging] = useState(false);
+  const collectionId =
+    storedCollection != null && collections.collections.some((c) => c.id === storedCollection) ? storedCollection : null;
+  useEffect(() => {
+    if (collections.loaded && collectionLoaded && storedCollection != null && collectionId == null) setCollectionId(null);
+  }, [collections.loaded, collectionLoaded, storedCollection, collectionId, setCollectionId]);
+  const activeCollection = collections.collections.find((c) => c.id === collectionId) ?? null;
+  const positions = collectionId == null ? null : (collections.index.get(collectionId) ?? EMPTY_POSITIONS);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   /** Book shown in Detail Buku; read from `books` so updates (relocate) show right away. */
   const [detailId, setDetailId] = useState<number | null>(null);
@@ -61,7 +82,12 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
 
   // Typing stays responsive with thousands of books: filtering runs at lower priority.
   const deferredQuery = useDeferredValue(query);
-  const sorted = useMemo(() => sortBooks(books, sort), [books, sort]);
+  // A collection's books, on its own shelf order for "Urutan rak".
+  const pool = useMemo(() => (positions ? books.filter((b) => positions.has(b.id)) : books), [books, positions]);
+  const sorted = useMemo(
+    () => (positions ? sortBooks(pool, sort, (b) => positions.get(b.id) ?? 0) : sortBooks(pool, sort)),
+    [pool, sort, positions],
+  );
   const shown = useMemo(() => filterBooks(sorted, deferredQuery), [sorted, deferredQuery]);
 
   // Ctrl/Cmd+F focuses the search box (not while the Reader covers the Library).
@@ -133,19 +159,29 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
       const index = shown.findIndex((b) => b.id === book.id);
       const next = shown[index + 1] ?? shown[index - 1] ?? null;
       if (await removeBook(book)) {
+        collections.forgetBook(book.id);
         setDetailId(null);
         setSelectedId(next?.id ?? null);
         // The list is gone when that was the last match; keep focus somewhere useful.
         if (!next) requestAnimationFrame(() => searchRef.current?.focus());
       }
     },
-    [removeBook, shown],
+    [removeBook, shown, collections.forgetBook],
   );
 
   const busy = progress != null;
   const searching = deferredQuery.trim() !== "";
   // Books are arranged on the Shelf, in shelf order, over the whole Library (no search).
   const arrangeable = view === "shelf" && sort.key === "shelf" && !searching && query.trim() === "";
+  // In a collection, arranging changes that collection's own shelf order only.
+  const { moveInCollection } = collections;
+  const onArrange = useMemo(
+    () =>
+      collectionId == null
+        ? library.moveOnShelf
+        : (id: number, target: number) => moveInCollection(collectionId, id, target),
+    [collectionId, library.moveOnShelf, moveInCollection],
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -196,7 +232,21 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
           onSortChange={setSort}
           shown={shown.length}
           total={books.length}
+          collections={collections.collections}
+          collectionIndex={collections.index}
+          collectionId={collectionId}
+          onCollectionChange={setCollectionId}
+          onManageCollections={() => setManaging(true)}
         />
+      )}
+
+      {collections.notice && (
+        <div role="alert" className="flex items-center gap-3 border-b border-line bg-panel px-6 py-2 text-body">
+          <p className="min-w-0 flex-1 text-red-600">{collections.notice}</p>
+          <button type="button" className={secondaryButton} onClick={collections.dismissNotice}>
+            Tutup
+          </button>
+        </div>
       )}
 
       {loaded && viewLoaded && view === "shelf" && books.length > 0 && (
@@ -214,6 +264,15 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
             title="Belum ada buku di Library."
             hint="Impor file atau folder EPUB untuk mulai membaca, atau tekan Ctrl+O."
           />
+        ) : activeCollection && pool.length === 0 ? (
+          <EmptyState
+            title={`Koleksi “${activeCollection.name}” masih kosong.`}
+            hint="Tambahkan buku lewat Detail Buku → ⋯ → Tambah ke koleksi."
+          >
+            <button type="button" className={secondaryButton} onClick={() => setCollectionId(null)}>
+              Tampilkan semua buku
+            </button>
+          </EmptyState>
         ) : shown.length === 0 && searching ? (
           <EmptyState title={`Tidak ada buku yang cocok dengan “${deferredQuery.trim()}”.`}>
             <button type="button" className={secondaryButton} onClick={() => setQuery("")}>
@@ -235,7 +294,7 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
                   onOpen={(book) => onOpenBook(book)}
                   onRelocate={onRelocate}
                   arrangeable={arrangeable}
-                  onArrange={library.moveOnShelf}
+                  onArrange={onArrange}
                 />
               );
             }
@@ -268,8 +327,19 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
           onOpenVocab={(book) => onOpenVocab(book.id)}
           onReveal={revealFile}
           onRemove={(book) => void onRemove(book)}
+          collections={collections.collections}
+          collectionIndex={collections.index}
+          onToggleCollection={(book, id, member) => collections.setMember(book.id, id, member)}
+          onCreateCollection={collections.create}
+          onShowCollection={(id) => {
+            setDetailId(null);
+            setQuery("");
+            setCollectionId(id);
+          }}
         />
       )}
+
+      {managing && <ManageCollectionsDialog api={collections} onClose={() => setManaging(false)} />}
     </div>
   );
 }

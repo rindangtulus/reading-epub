@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
-import { IconClose, IconDownload, IconFolder, IconTrash } from "../../../lib/icons";
+import { IconBookmark, IconClose, IconDownload, IconFolder, IconTrash } from "../../../lib/icons";
 import { countAnnotations, listHighlights, type AnnotationCounts } from "../../highlights/highlightsRepo";
 import { ExportStatus, useHighlightExport } from "../../highlights/useHighlightExport";
 import type { BookSummary } from "../booksRepo";
 import { formatProgress, formatRelative } from "../listing";
+import { CollectionPicker } from "../collections/CollectionPicker";
+import { collectionsOfBook, type Collection, type CollectionIndex } from "../collections/collections";
 import { ActionMenu } from "./ActionMenu";
 import { BookCover } from "./BookCover";
 import { BookDescription } from "./BookDescription";
@@ -33,6 +35,13 @@ interface BookDetailDialogProps {
   onOpenVocab(book: BookSummary): void;
   onReveal(book: BookSummary): void;
   onRemove(book: BookSummary): void;
+  /** Collections (CLAUDE.md "Library" > Koleksi): the chips, and ⋯ → "Tambah ke koleksi". */
+  collections: readonly Collection[];
+  collectionIndex: CollectionIndex;
+  onToggleCollection(book: BookSummary, collectionId: number, member: boolean): void;
+  onCreateCollection(name: string): Promise<Collection | string>;
+  /** A click on a chip: the Library filtered on that collection. */
+  onShowCollection(collectionId: number): void;
 }
 
 /** Clicks on the backdrop this soon after opening belong to the click that opened it. */
@@ -60,7 +69,19 @@ export function BookDetailDialog({
   onOpenVocab,
   onReveal,
   onRemove,
+  collections,
+  collectionIndex,
+  onToggleCollection,
+  onCreateCollection,
+  onShowCollection,
 }: BookDetailDialogProps) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const closePicker = () => {
+    setPickerOpen(false);
+    headerRef.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
+  };
+  const bookCollections = collectionsOfBook(book.id, collections, collectionIndex);
   // Highlights, notes and bookmarks of this book (CLAUDE.md "Detail Buku" > Ringkasan).
   const [counts, setCounts] = useState<AnnotationCounts | null>(null);
   useEffect(() => {
@@ -140,17 +161,43 @@ export function BookDetailDialog({
         </div>
 
         <div ref={bodyRef} className="flex min-w-0 flex-col gap-5">
-          <div className="flex items-start gap-2">
+          <div ref={headerRef} className="relative flex items-start gap-2">
             <header className="min-w-0 flex-1">
               <h2 id={titleId} className="text-display text-balance">
                 {book.title}
               </h2>
               {book.author && <p className="mt-1 text-heading font-normal text-muted">{book.author}</p>}
               {series && <p className="mt-0.5 text-secondary text-muted">Seri: {series}</p>}
+              {bookCollections.length > 0 && (
+                <ul aria-label="Koleksi buku ini" className="mt-2 flex flex-wrap gap-1.5">
+                  {bookCollections.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => onShowCollection(c.id)}
+                        title={`Tampilkan koleksi “${c.name}” di Library`}
+                        className="max-w-56 truncate rounded-full border border-line bg-panel px-2.5 py-0.5 text-secondary hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+                      >
+                        {c.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </header>
             <ActionMenu
               label="Menu buku"
               actions={[
+                {
+                  label: "Tambah ke koleksi…",
+                  icon: <IconBookmark width={18} height={18} />,
+                  onSelect: () => setPickerOpen(true),
+                  description: bookCollections.length
+                    ? `Di ${bookCollections.length} koleksi`
+                    : collections.length
+                      ? "Belum di koleksi mana pun"
+                      : "Belum ada koleksi",
+                },
                 {
                   label: "Ekspor highlight…",
                   icon: <IconDownload width={18} height={18} />,
@@ -181,6 +228,16 @@ export function BookDetailDialog({
             >
               <IconClose width={20} height={20} />
             </button>
+            {pickerOpen && (
+              <CollectionPicker
+                bookId={book.id}
+                collections={collections}
+                index={collectionIndex}
+                onToggle={(id, member) => onToggleCollection(book, id, member)}
+                onCreate={onCreateCollection}
+                onClose={closePicker}
+              />
+            )}
           </div>
 
           {isMissing && (

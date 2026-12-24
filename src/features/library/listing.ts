@@ -58,9 +58,14 @@ const collator = new Intl.Collator("id", { numeric: true, sensitivity: "base" })
 
 /**
  * Sorted copy. Missing values (no author, never opened) always go last whatever the direction;
- * ties fall back to title, then id, so the order is stable.
+ * ties fall back to title, then id, so the order is stable. "Urutan rak" uses `shelfOrderOf`
+ * when given (a collection's own shelf order), else `shelf_order`.
  */
-export function sortBooks<T extends ListableBook>(books: readonly T[], sort: SortState): T[] {
+export function sortBooks<T extends ListableBook>(
+  books: readonly T[],
+  sort: SortState,
+  shelfOrderOf: (book: T) => number = (b) => b.shelf_order ?? 0,
+): T[] {
   const sign = sort.dir === "asc" || !hasDirection(sort.key) ? 1 : -1;
   const byTitle = (a: T, b: T) => collator.compare(a.title, b.title) || a.id - b.id;
 
@@ -77,7 +82,7 @@ export function sortBooks<T extends ListableBook>(books: readonly T[], sort: Sor
       case "progress":
         return sign * (a.progress - b.progress);
       case "shelf":
-        return (a.shelf_order ?? 0) - (b.shelf_order ?? 0);
+        return shelfOrderOf(a) - shelfOrderOf(b);
     }
   };
 

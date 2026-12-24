@@ -86,6 +86,18 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0007_shelf_order.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "collections",
+            sql: include_str!("../migrations/0008_collections.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 9,
+            description: "reading_sessions",
+            sql: include_str!("../migrations/0009_reading_sessions.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

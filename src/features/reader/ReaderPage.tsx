@@ -49,6 +49,7 @@ import { MeaningPanel } from "../vocab/MeaningPanel";
 import { useWordCard } from "../vocab/useWordCard";
 import { WordCard } from "../vocab/WordCard";
 import { bookLang, normalizeWord } from "../vocab/words";
+import { useReadingSession } from "./useReadingSession";
 
 interface ReaderPageProps {
   /** Library record; `file_path` is the single source the reader opens from. */
@@ -442,6 +443,9 @@ export function ReaderPage({
     if (status === "ready" && !peekingRef.current) callbacks.current.onOpened();
   }, [status]);
 
+  // Reading sessions (active time only); a peek into a context isn't reading yet.
+  const noteReading = useReadingSession(bookId, status === "ready" && !peeking);
+
   // Every page turn (relocate event) queues its position; the saver writes the latest one.
   // While peeking, only a page turned or a jump made by the reader ends it; a new layout
   // (window size, font) doesn't.
@@ -457,7 +461,9 @@ export function ReaderPage({
     }
     const next = positionFromRelocate(location, location.atEnd);
     if (next) saverRef.current?.push(next);
-  }, [status, location]);
+    const reason = location.reason;
+    if (reason === "page" || reason === "scroll" || reason === "snap" || reason === "navigation") noteReading();
+  }, [status, location, noteReading]);
   const position = location ? positionFromRelocate(location, location.atEnd) : null;
 
   useReaderKeys({

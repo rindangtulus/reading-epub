@@ -1,5 +1,6 @@
 import { forwardRef, type KeyboardEvent } from "react";
 import { IconArrowUp, IconClose, IconSearch } from "../../lib/icons";
+import type { Collection, CollectionIndex } from "./collections/collections";
 import { hasDirection, SORT_OPTIONS, type SortKey, type SortState } from "./listing";
 
 interface LibraryToolbarProps {
@@ -11,16 +12,39 @@ interface LibraryToolbarProps {
   onSortChange(sort: SortState): void;
   shown: number;
   total: number;
+  /** "Koleksi": all books, or one collection (its id). */
+  collections: readonly Collection[];
+  collectionIndex: CollectionIndex;
+  collectionId: number | null;
+  onCollectionChange(id: number | null): void;
+  /** "Kelola koleksi…" */
+  onManageCollections(): void;
 }
+
+const ALL = "all";
+const MANAGE = "manage";
 
 const control =
   "h-8 rounded-md border border-line bg-app text-body focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent";
 
 const count = new Intl.NumberFormat("id");
 
-/** Search, sort and book count; shared by the List, Grid and Shelf views. */
+/** Search, collection filter, sort and book count; shared by the List, Grid and Shelf views. */
 export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(function LibraryToolbar(
-  { query, onQueryChange, onSearchExit, sort, onSortChange, shown, total },
+  {
+    query,
+    onQueryChange,
+    onSearchExit,
+    sort,
+    onSortChange,
+    shown,
+    total,
+    collections,
+    collectionIndex,
+    collectionId,
+    onCollectionChange,
+    onManageCollections,
+  },
   searchRef,
 ) {
   const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -67,6 +91,31 @@ export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(
             <IconClose width={14} height={14} />
           </button>
         )}
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <label htmlFor="library-collection" className="text-body text-muted">
+          Koleksi
+        </label>
+        <select
+          id="library-collection"
+          value={collectionId == null ? ALL : String(collectionId)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === MANAGE) onManageCollections();
+            else onCollectionChange(v === ALL ? null : Number(v));
+          }}
+          className={`${control} max-w-56 px-2`}
+        >
+          <option value={ALL}>Semua buku</option>
+          {collections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name} ({count.format(collectionIndex.get(c.id)?.size ?? 0)})
+            </option>
+          ))}
+          <option disabled>──────────</option>
+          <option value={MANAGE}>Kelola koleksi…</option>
+        </select>
       </div>
 
       <div className="flex items-center gap-1.5">
