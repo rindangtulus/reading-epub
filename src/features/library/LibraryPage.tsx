@@ -6,6 +6,7 @@ import { useSetting } from "../../lib/settings";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { EmptyState } from "../../lib/EmptyState";
 import { fileExists } from "../../lib/openEpubFile";
+import { BookGridView } from "./BookGridView";
 import { BookListView, type BookListViewHandle } from "./BookListView";
 import { BookDetailDialog } from "./detail/BookDetailDialog";
 import type { BookSummary } from "./booksRepo";
@@ -36,7 +37,7 @@ interface LibraryPageProps {
   onOpenVocab(bookId: number): void;
 }
 
-/** Library: import actions, view toggle, search/sort, and the List view (Grid/Shelf to come). */
+/** Library: import actions, view toggle, search/sort, and the List and Grid views (Shelf to come). */
 export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: LibraryPageProps) {
   const { books, loaded, missing, progress, relocate, setMissing, removeBook, revealFile } = library;
   const [view, setView, viewLoaded] = useSetting<LibraryView>("library.view", "list", isView);
@@ -178,8 +179,8 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: Libra
             title="Belum ada buku di Library."
             hint="Impor file atau folder EPUB untuk mulai membaca, atau tekan Ctrl+O."
           />
-        ) : view !== "list" ? (
-          <ViewPlaceholder view={view} />
+        ) : view === "shelf" ? (
+          <ViewPlaceholder />
         ) : shown.length === 0 && searching ? (
           <EmptyState title={`Tidak ada buku yang cocok dengan “${deferredQuery.trim()}”.`}>
             <button type="button" className={secondaryButton} onClick={() => setQuery("")}>
@@ -187,16 +188,22 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: Libra
             </button>
           </EmptyState>
         ) : (
-          <BookListView
-            ref={listRef}
-            books={shown}
-            missing={missing}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onDetail={openDetail}
-            onOpen={(book) => onOpenBook(book)}
-            onRelocate={onRelocate}
-          />
+          // The selection is shared: switching views keeps the same book selected.
+          (() => {
+            const View = view === "grid" ? BookGridView : BookListView;
+            return (
+              <View
+                ref={listRef}
+                books={shown}
+                missing={missing}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onDetail={openDetail}
+                onOpen={(book) => onOpenBook(book)}
+                onRelocate={onRelocate}
+              />
+            );
+          })()
         )}
       </div>
 
@@ -218,13 +225,11 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: Libra
   );
 }
 
-function ViewPlaceholder({ view }: { view: Exclude<LibraryView, "list"> }) {
-  const name = view === "grid" ? "Grid" : "Shelf";
-  const Icon = view === "grid" ? IconViewGrid : IconViewShelf;
+function ViewPlaceholder() {
   return (
     <EmptyState
-      icon={<Icon width={40} height={40} />}
-      title={`Tampilan ${name} segera hadir.`}
+      icon={<IconViewShelf width={40} height={40} />}
+      title="Tampilan Shelf segera hadir."
       hint="Untuk sementara pakai tampilan List. Cari dan urutan di atas tetap berlaku nanti."
     />
   );

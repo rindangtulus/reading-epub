@@ -10,22 +10,28 @@ interface BookThumbProps {
   anchorId?: number;
 }
 
-/** Cover thumbnail, or a box in the book's spine color with its initial when there's no cover. */
-export function BookThumb({ book, width = 40, anchorId }: BookThumbProps) {
-  const [src, setSrc] = useState<string | null>(() => loadedCoverUrl(book.cover_file) ?? null);
+/** The object URL of a stored cover thumbnail once loaded (at once if loaded before), else null. */
+export function useCoverSrc(coverFile: string | null): string | null {
+  const [src, setSrc] = useState<string | null>(() => loadedCoverUrl(coverFile) ?? null);
 
   useEffect(() => {
     let cancelled = false;
-    setSrc(loadedCoverUrl(book.cover_file) ?? null);
-    if (book.cover_file) {
-      coverUrl(book.cover_file)
+    setSrc(loadedCoverUrl(coverFile) ?? null);
+    if (coverFile) {
+      coverUrl(coverFile)
         .then((url) => !cancelled && setSrc(url))
         .catch((err: unknown) => console.warn("Cover not loaded", err));
     }
     return () => {
       cancelled = true;
     };
-  }, [book.cover_file]);
+  }, [coverFile]);
+  return src;
+}
+
+/** Cover thumbnail, or a box in the book's spine color with its initial when there's no cover. */
+export function BookThumb({ book, width = 40, anchorId }: BookThumbProps) {
+  const src = useCoverSrc(book.cover_file);
 
   const style = { width, height: Math.round(width * 1.5) };
   if (src) {

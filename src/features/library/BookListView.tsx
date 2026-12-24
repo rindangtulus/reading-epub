@@ -2,16 +2,17 @@ import {
   forwardRef,
   memo,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
   type KeyboardEvent,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { IconBookOpen, IconRelocate } from "../../lib/icons";
 import { useNow } from "../../lib/useNow";
 import { BookThumb } from "./BookThumb";
 import type { BookSummary } from "./booksRepo";
 import { formatProgress, formatRelative } from "./listing";
+import { ReadButton } from "./ReadButton";
 
 /** Fixed row height: 60px thumbnail + 8px padding top and bottom. */
 const ROW_HEIGHT = 76;
@@ -70,6 +71,14 @@ export const BookListView = forwardRef<BookListViewHandle, BookListViewProps>(fu
     },
     [books, onSelect, virtualizer],
   );
+
+  // Coming from the Grid: the selected book is in view (once, when the List mounts).
+  const revealed = useRef(false);
+  useEffect(() => {
+    if (revealed.current) return;
+    revealed.current = true;
+    if (selectedIndex > 0) virtualizer.scrollToIndex(selectedIndex, { align: "center" });
+  }, [selectedIndex, virtualizer]);
 
   useImperativeHandle(
     ref,
@@ -222,29 +231,14 @@ const BookRow = memo(function BookRow({
       </p>
 
       {/* Straight to the Reader without the detail panel; "Cari ulang" when the file is gone. */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={isMissing ? `Cari ulang file ${book.title}` : `Baca ${book.title}`}
-        title={isMissing ? `Pilih lokasi baru untuk ${book.file_path}` : "Langsung baca (Ctrl+Enter)"}
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation(); // not the row's click, which opens Detail Buku
-          onSelect(book.id);
-          onActivate(book);
-        }}
-        className={
-          "-mr-2 inline-flex h-7 w-24 shrink-0 items-center justify-center gap-1.5 rounded-md border text-secondary font-medium " +
-          "transition-opacity focus-visible:opacity-100 " +
-          (isMissing
-            ? "border-red-600/40 text-red-600 hover:bg-red-600/10 "
-            : "border-line bg-app text-ink hover:border-accent hover:text-accent ") +
-          (selected ? "opacity-100" : "opacity-0 group-hover/row:opacity-100")
-        }
-      >
-        {isMissing ? <IconRelocate width={16} height={16} /> : <IconBookOpen width={16} height={16} />}
-        {isMissing ? "Cari ulang" : "Baca"}
-      </button>
+      <ReadButton
+        book={book}
+        isMissing={isMissing}
+        visible={selected}
+        variant="row"
+        onSelect={onSelect}
+        onActivate={onActivate}
+      />
     </div>
   );
 });
