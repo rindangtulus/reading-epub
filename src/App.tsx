@@ -26,6 +26,9 @@ export default function App() {
     from: AppPage;
   } | null>(null);
   const readerBook = reading?.book ?? null;
+  /** Back from the Reader to the Library: that book gets the keyboard focus there. */
+  const [libraryFocus, setLibraryFocus] = useState<{ bookId: number; nonce: number } | null>(null);
+  const clearLibraryFocus = useCallback(() => setLibraryFocus(null), []);
   const library = useLibrary();
   const { books, importForReading, relocate, setMissing, markOpened, updatePosition } = library;
   const openBook = useCallback(
@@ -81,7 +84,14 @@ export default function App() {
         <AppNav current={page} onNavigate={setPage} />
         <main className="min-w-0 flex-1">
           {page === "library" && (
-            <LibraryPage library={library} onOpenBook={openBook} onOpenVocab={openVocab} covered={readerOpen} />
+            <LibraryPage
+              library={library}
+              onOpenBook={openBook}
+              onOpenVocab={openVocab}
+              covered={readerOpen}
+              focusRequest={libraryFocus}
+              onFocusRequestDone={clearLibraryFocus}
+            />
           )}
           {page === "vocab" && (
             <VocabPage
@@ -105,8 +115,10 @@ export default function App() {
             at={reading?.at}
             backLabel={reading?.from === "vocab" ? "Vocab" : "Library"}
             onBack={() => {
+              const toVocab = reading?.from === "vocab";
               setReading(null);
-              setPage(reading?.from === "vocab" ? "vocab" : "library");
+              setPage(toVocab ? "vocab" : "library");
+              if (!toVocab) setLibraryFocus({ bookId: readerBook.id, nonce: Date.now() });
             }}
             onPositionSaved={(position) => updatePosition(readerBook.id, position)}
             onOpened={() => markOpened(readerBook.id)}

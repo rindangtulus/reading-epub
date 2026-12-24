@@ -7,6 +7,7 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { EmptyState } from "../../lib/EmptyState";
 import { fileExists } from "../../lib/openEpubFile";
 import { BookGridView } from "./BookGridView";
+import { BookShelfView } from "./BookShelfView";
 import { BookListView, type BookListViewHandle } from "./BookListView";
 import { BookDetailDialog } from "./detail/BookDetailDialog";
 import type { BookSummary } from "./booksRepo";
@@ -35,10 +36,17 @@ interface LibraryPageProps {
   covered: boolean;
   /** Detail Buku → "N kata Vocab": the Vocab page filtered on that book. */
   onOpenVocab(bookId: number): void;
+  /**
+   * Back from the Reader: select this book and give the view keyboard focus (a new nonce asks
+   * again for the same book).
+   */
+  focusRequest?: { bookId: number; nonce: number } | null;
+  /** The focus request was carried out (so a later visit to the Library doesn't repeat it). */
+  onFocusRequestDone?(): void;
 }
 
-/** Library: import actions, view toggle, search/sort, and the List and Grid views (Shelf to come). */
-export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: LibraryPageProps) {
+/** Library: import actions, view toggle, search/sort, and the List, Grid and Shelf views. */
+export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRequest, onFocusRequestDone }: LibraryPageProps) {
   const { books, loaded, missing, progress, relocate, setMissing, removeBook, revealFile } = library;
   const [view, setView, viewLoaded] = useSetting<LibraryView>("library.view", "list", isView);
   const [sort, setSort] = useSetting("library.sort", DEFAULT_SORT, isSortState);
@@ -103,6 +111,21 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: Libra
   useEffect(() => {
     if (covered) setDetailId(null);
   }, [covered]);
+
+  // Back from the Reader: the book just read is selected and the view has keyboard focus. The
+  // view is focused one render later, once it knows the new selection.
+  const handledFocus = useRef<number | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (!focusRequest || covered || !loaded || !viewLoaded || handledFocus.current === focusRequest.nonce) return;
+    handledFocus.current = focusRequest.nonce;
+    setSelectedId(focusRequest.bookId);
+    setFocusTick((t) => t + 1);
+    onFocusRequestDone?.();
+  }, [focusRequest, covered, loaded, viewLoaded, onFocusRequestDone]);
+  useEffect(() => {
+    if (focusTick) listRef.current?.focus();
+  }, [focusTick]);
 
   const onRemove = useCallback(
     async (book: BookSummary) => {
@@ -179,8 +202,6 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: Libra
             title="Belum ada buku di Library."
             hint="Impor file atau folder EPUB untuk mulai membaca, atau tekan Ctrl+O."
           />
-        ) : view === "shelf" ? (
-          <ViewPlaceholder />
         ) : shown.length === 0 && searching ? (
           <EmptyState title={`Tidak ada buku yang cocok dengan “${deferredQuery.trim()}”.`}>
             <button type="button" className={secondaryButton} onClick={() => setQuery("")}>
@@ -190,7 +211,7 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: Libra
         ) : (
           // The selection is shared: switching views keeps the same book selected.
           (() => {
-            const View = view === "grid" ? BookGridView : BookListView;
+            const View = view === "grid" ? BookGridView : view === "shelf" ? BookShelfView : BookListView;
             return (
               <View
                 ref={listRef}
@@ -225,12 +246,3 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered }: Libra
   );
 }
 
-function ViewPlaceholder() {
-  return (
-    <EmptyState
-      icon={<IconViewShelf width={40} height={40} />}
-      title="Tampilan Shelf segera hadir."
-      hint="Untuk sementara pakai tampilan List. Cari dan urutan di atas tetap berlaku nanti."
-    />
-  );
-}

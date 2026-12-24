@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PageHeader, SectionTitle } from "../../lib/PageHeader";
 import { SegmentedControl } from "../../lib/SegmentedControl";
 import { ToggleSwitch } from "../../lib/ToggleSwitch";
+import { SPINE_STYLE_OPTIONS, useSpineStyle } from "../library/librarySettings";
 import { ExportStatus } from "../highlights/useHighlightExport";
 import { useExportAction } from "../vocab/useExportAction";
 import { exportVocabCsv, loadVocabEntries } from "../vocab/vocabEntries";
@@ -33,6 +34,7 @@ export function SettingsPage() {
   const [meaningOnSelect, setMeaningOnSelect] = useMeaningOnSelect();
   const [languages, setLanguages] = useMeaningLanguages();
   const [autoFetch, setAutoFetch] = useAutoFetchSetting();
+  const [spineStyle, setSpineStyle] = useSpineStyle();
   const vocabExport = useExportAction();
   return (
     <div className="flex h-full flex-col">
@@ -43,7 +45,20 @@ export function SettingsPage() {
             <Soon />
           </Section>
           <Section title="Library">
-            <Soon />
+            <div className="flex items-center justify-between gap-4">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-body">Gaya punggung</span>
+                <span className="text-caption text-muted">
+                  Punggung buku di tampilan Shelf: potongan tengah cover, atau warna dominan cover.
+                </span>
+              </span>
+              <SegmentedControl
+                label="Gaya punggung"
+                options={SPINE_STYLE_OPTIONS}
+                value={spineStyle}
+                onChange={setSpineStyle}
+              />
+            </div>
           </Section>
           <Section title="Vocab">
             <ToggleSwitch
