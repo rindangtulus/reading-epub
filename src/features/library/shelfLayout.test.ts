@@ -3,8 +3,8 @@ import { contrastRatio, fromHex, readableTextColor } from "../../lib/color";
 import { BYTES_PER_PAGE } from "./detail/bookInfo";
 import {
   COVER_OPACITY,
+  coverLettering,
   GOLD,
-  LETTERING_OUTLINE,
   PALE_GOLD,
   layoutShelves,
   moveOnShelf,
@@ -141,11 +141,11 @@ describe("shelf colors", () => {
     }
   });
 
-  it("cover slices: pale gold reads against its dark outline (≥ 4.5:1), which stands out on light covers", () => {
-    expect(contrastRatio(fromHex(PALE_GOLD), fromHex(LETTERING_OUTLINE))).toBeGreaterThanOrEqual(4.5);
-    // The outline against the lightest a cover slice can be (white at COVER_OPACITY over black).
+  it("cover slices: lettering chosen for the dominant color as dimmed on the spine", () => {
+    expect(coverLettering("#1A1A1A")).toBe(GOLD);
+    expect(coverLettering("#FFFFFF")).toBe("#1A1A1A");
     const white = Math.round(255 * COVER_OPACITY);
-    expect(contrastRatio(fromHex(LETTERING_OUTLINE), [white, white, white])).toBeGreaterThanOrEqual(4.5);
+    expect(coverLettering("#FFFFFF")).toBe(spineLettering(`#${white.toString(16).repeat(3)}`));
   });
 
   it("plain spines: gold when it reads, else pale gold, else the better of white or dark", () => {

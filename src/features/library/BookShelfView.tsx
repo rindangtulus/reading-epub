@@ -39,10 +39,9 @@ import { formatProgress } from "./listing";
 import { displayWithGap, dropTargetAt, moveDropTarget, plainDisplay, type ShelfDisplay } from "./shelfDrag";
 import {
   COVER_OPACITY,
+  coverLettering,
   isShelfKey,
-  LETTERING_OUTLINE,
   moveOnShelf,
-  PALE_GOLD,
   PLANK_BOTTOM,
   PLANK_HEIGHT,
   PLANK_TOP,
@@ -119,10 +118,7 @@ const LETTERING_AT: Record<string, CSSProperties> = {};
 for (const head of [1, 2]) {
   for (const tail of [1, 2]) {
     DECOR[`${head}${tail}`] = decorStyle(head, tail);
-    const margins = { marginTop: DECOR_HEIGHT[head], marginBottom: DECOR_HEIGHT[tail] };
-    LETTERING_AT[`${head}${tail}`] = margins;
-    // On a cover slice: a thin dark outline drawn under the letters (a stroke, cheaper than shadows).
-    LETTERING_AT[`${head}${tail}o`] = { ...margins, WebkitTextStroke: `2px ${LETTERING_OUTLINE}`, paintOrder: "stroke fill" };
+    LETTERING_AT[`${head}${tail}`] = { marginTop: DECOR_HEIGHT[head], marginBottom: DECOR_HEIGHT[tail] };
   }
 }
 
@@ -761,8 +757,8 @@ const Spine = memo(function Spine({
   const reading = book.progress > 0 && book.progress < 1;
   const { top, bottom } = spineRibs(book.id);
   const bands = `${top}${bottom}`;
-  // Gold lettering, no label: pale gold on a darkened cover slice, else chosen for the color.
-  const lettering = cover ? PALE_GOLD : spineLettering(book.spine_color);
+  // Gold lettering, no label: chosen for the spine's color (a cover slice: its dominant color, dimmed).
+  const lettering = cover ? coverLettering(book.spine_color) : spineLettering(book.spine_color);
   return (
     <div
       id={overlay ? undefined : spineId(book.id)}
@@ -819,7 +815,7 @@ const Spine = memo(function Spine({
         <span aria-hidden className="absolute inset-0" style={DECOR[bands]} />
         <div
           className="relative mx-[3px] flex min-h-0 flex-1 flex-col items-center overflow-hidden py-[6px]"
-          style={LETTERING_AT[cover ? `${bands}o` : bands]}
+          style={LETTERING_AT[bands]}
         >
           <span
             className="min-h-0 flex-1 overflow-hidden font-semibold text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
