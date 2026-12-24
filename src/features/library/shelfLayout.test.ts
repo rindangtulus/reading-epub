@@ -9,7 +9,10 @@ import {
   RIBBON,
   SHELF_PADDING_X,
   SPINE_GAP,
-  MAX_BOOKS_PER_SHELF,
+  BAY_TARGET_WIDTH,
+  bayLeft,
+  POST_SPACE,
+  shelfBays,
   SPINE_MAX_HEIGHT,
   SPINE_MAX_WIDTH,
   SPINE_MIN_WIDTH,
@@ -83,15 +86,35 @@ describe("layoutShelves", () => {
     expect(layoutShelves([], 800).shelves).toEqual([]);
   });
 
-  it("at most 15 books on a shelf, even when more would fit; the rest of the shelf stays empty", () => {
-    expect(MAX_BOOKS_PER_SHELF).toBe(15);
-    const l = layoutShelves(Array(40).fill(40), 5000);
+  it("a shelf has bays of about 400px, as many as fit (at least one)", () => {
+    expect(shelfBays(136)).toEqual({ bays: 1, bayWidth: 136 });
+    expect(shelfBays(300).bays).toBe(1);
+    expect(shelfBays(700).bays).toBe(2);
+    const wide = shelfBays(1316);
+    expect(wide.bays).toBe(3);
+    expect(wide.bayWidth * 3 + 2 * POST_SPACE).toBeCloseTo(1316);
+    expect(wide.bayWidth).toBeCloseTo(BAY_TARGET_WIDTH, -2);
+  });
+
+  it("books fill a bay, then the next one (past a post), then the next shelf", () => {
+    // Available 700px: 2 bays of (700 - 20) / 2 = 340px; 40px books, 2px gaps: 8 per bay.
+    const l = layoutShelves(Array(20).fill(40), 2 * SHELF_PADDING_X + 700);
+    expect([l.bays, l.bayWidth]).toEqual([2, 340]);
     expect(l.shelves).toEqual([
-      { start: 0, end: 15 },
-      { start: 15, end: 30 },
-      { start: 30, end: 40 },
+      { start: 0, end: 16 },
+      { start: 16, end: 20 },
     ]);
-    expect(l.x[15]).toBe(0);
+    expect(l.x[7]).toBe(7 * 42);
+    expect(l.x[8]).toBe(bayLeft(1, 340));
+    expect(bayLeft(1, 340)).toBe(340 + POST_SPACE);
+    expect(l.x[9]).toBe(bayLeft(1, 340) + 42);
+    expect(l.x[16]).toBe(0);
+    expect([...l.shelfOf.slice(14, 18)]).toEqual([0, 0, 1, 1]);
+  });
+
+  it("a book wider than a bay still gets one", () => {
+    const l = layoutShelves([90, 90, 90], 2 * SHELF_PADDING_X + 60);
+    expect(l.shelves.length).toBe(3);
   });
 });
 

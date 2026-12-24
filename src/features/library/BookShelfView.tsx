@@ -38,6 +38,7 @@ import { useSpineStyle, type SpineStyle } from "./librarySettings";
 import { formatProgress } from "./listing";
 import { displayWithGap, dropTargetAt, moveDropTarget, plainDisplay, type ShelfDisplay } from "./shelfDrag";
 import {
+  bayLeft,
   COVER_OPACITY,
   LETTERING,
   isShelfKey,
@@ -45,6 +46,8 @@ import {
   PLANK_BOTTOM,
   PLANK_HEIGHT,
   PLANK_TOP,
+  POST_SPACE,
+  POST_WIDTH,
   RIBBON,
   SHELF_HEIGHT,
   SHELF_PADDING_X,
@@ -528,6 +531,8 @@ export const BookShelfView = forwardRef<BookListViewHandle, BookShelfViewProps>(
                   slots={display.slots}
                   x={layout.x}
                   widths={display.widths}
+                  bays={layout.bays}
+                  bayWidth={layout.bayWidth}
                   books={books}
                   style={style}
                   // Only the shelf holding the selection re-renders when it changes.
@@ -605,6 +610,9 @@ interface ShelfRowProps {
   slots: Int32Array;
   x: Float64Array;
   widths: readonly number[];
+  /** Bays of every shelf (the posts between them are drawn on each shelf). */
+  bays: number;
+  bayWidth: number;
   books: readonly BookSummary[];
   style: SpineStyle;
   selectedId: number | null;
@@ -625,6 +633,8 @@ const ShelfRow = memo(function ShelfRow({
   slots,
   x,
   widths,
+  bays,
+  bayWidth,
   books,
   style,
   selectedId,
@@ -688,6 +698,8 @@ const ShelfRow = memo(function ShelfRow({
       className="absolute inset-x-0"
       style={{ top: 0, height: SHELF_HEIGHT, transform: `translateY(${top}px)`, contain: "layout paint" }}
     >
+      {/* Upright posts, at both ends and between the bays: the whole row's height, so they run on through the shelves. */}
+      <Posts bays={bays} bayWidth={bayWidth} />
       {/* Spines stand on the plank, so they are aligned to the bottom of their area. */}
       <div
         className="absolute"
@@ -702,6 +714,30 @@ const ShelfRow = memo(function ShelfRow({
     </div>
   );
 });
+
+/** A bookcase's upright: solid fill and borders (no gradient), a few per shelf. */
+const POST: CSSProperties = {
+  top: 0,
+  width: POST_WIDTH,
+  height: SHELF_HEIGHT,
+  backgroundColor: PLANK_BOTTOM,
+  borderLeft: "1px solid rgba(255,255,255,0.1)",
+  borderRight: "2px solid rgba(0,0,0,0.35)",
+};
+
+function Posts({ bays, bayWidth }: { bays: number; bayWidth: number }) {
+  const margin = (POST_SPACE - POST_WIDTH) / 2;
+  const lefts = [SHELF_PADDING_X - margin - POST_WIDTH];
+  for (let bay = 1; bay < bays; bay++) lefts.push(SHELF_PADDING_X + bayLeft(bay, bayWidth) - POST_SPACE + margin);
+  return (
+    <>
+      {lefts.map((left) => (
+        <div key={left} aria-hidden className="absolute" style={{ ...POST, left }} />
+      ))}
+      <div aria-hidden className="absolute" style={{ ...POST, right: SHELF_PADDING_X - margin - POST_WIDTH }} />
+    </>
+  );
+}
 
 /** Where the dragged book would land: a gap as wide as it, with an accent line in the middle. */
 function DropGap({ x, width }: { x: number; width: number }) {

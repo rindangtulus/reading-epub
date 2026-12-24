@@ -8,7 +8,7 @@ import {
   planShelfMove,
   type ShelfOrdered,
 } from "./shelfDrag";
-import { SHELF_PADDING_X, SPINE_GAP } from "./shelfLayout";
+import { bayLeft, POST_SPACE, SHELF_PADDING_X, SPINE_GAP } from "./shelfLayout";
 
 // Shelves 136px wide (+ padding): three 40px books fit on one (40 + 2 + 40 + 2 + 40 = 124).
 const width = 2 * SHELF_PADDING_X + 136;
@@ -68,6 +68,24 @@ describe("dropTargetAt", () => {
     expect(dropTargetAt(d, 1, 130, 1)).toBe(4);
     expect(dropTargetAt(d, -1, 50, 1)).toBe(0);
     expect(dropTargetAt(d, 7, 50, 1)).toBe(4);
+  });
+});
+
+describe("dropTargetAt with bays", () => {
+  // Available 700px: 2 bays of 340px, 8 books of 40px each; 20 books → 16 on shelf 0, 4 on shelf 1.
+  const wide = 2 * SHELF_PADDING_X + 700;
+  const d = plainDisplay(Array(20).fill(W), wide);
+
+  it("past the last book of a bay, on the post or in the next bay before its first book: between them", () => {
+    const endOfBay = d.layout.x[7] + W;
+    expect(dropTargetAt(d, 0, endOfBay + 5, -1)).toBe(8);
+    expect(dropTargetAt(d, 0, bayLeft(1, d.layout.bayWidth) - POST_SPACE / 2, -1)).toBe(8);
+    expect(dropTargetAt(d, 0, d.layout.x[8] + 5, -1)).toBe(8);
+    expect(dropTargetAt(d, 0, d.layout.x[8] + W - 5, -1)).toBe(9);
+  });
+
+  it("the empty rest of the last bay: after the shelf's last book", () => {
+    expect(dropTargetAt(d, 1, 600, -1)).toBe(20);
   });
 });
 

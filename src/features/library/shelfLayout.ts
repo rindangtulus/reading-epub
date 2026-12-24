@@ -18,8 +18,13 @@ export const SPINE_MIN_WIDTH = 40;
 export const SPINE_MAX_WIDTH = 90;
 /** Height of a spine at 100%, px. */
 export const SPINE_MAX_HEIGHT = 280;
-/** At most this many books on a shelf; the rest of a wide shelf stays empty. */
-export const MAX_BOOKS_PER_SHELF = 15;
+/**
+ * Each shelf is split into bays by upright posts, like a bookcase: about this wide each, as many
+ * as fit the window. A post and the room on both sides of it take POST_SPACE px.
+ */
+export const BAY_TARGET_WIDTH = 400;
+export const POST_WIDTH = 12;
+export const POST_SPACE = POST_WIDTH + 8;
 /** Space between spines on a shelf, px. */
 export const SPINE_GAP = 2;
 /** Horizontal padding of the shelves (each side), px. */
@@ -69,38 +74,65 @@ export function spineRibs(id: number): { top: number; bottom: number } {
 
 export interface ShelfLayout {
   /** Each shelf's books: indexes start (inclusive) to end (exclusive). */
-  shelves: ReadonlyArray<{ start: number; end: number }>;
+  shelves: ReadonlyArray<ShelfRange>;
   /** The shelf of each book. */
   shelfOf: Int32Array;
-  /** Each book's left edge on its shelf, from the shelf's padding, px. */
+  /** Each book's left edge on its shelf, from the shelf's padding, px (posts included). */
   x: Float64Array;
+  /** Bays per shelf, and the inner width of each, px. */
+  bays: number;
+  bayWidth: number;
 }
 
+/** A shelf's books: indexes start (inclusive) to end (exclusive). */
+type ShelfRange = { start: number; end: number };
+
 /**
- * Books flow left to right and move to the next shelf when they don't fit in `width` px
- * (padding included) or the shelf already has MAX_BOOKS_PER_SHELF. A shelf always takes at
- * least one book.
+ * How many bays a shelf has for `available` px: about BAY_TARGET_WIDTH each (more on a wide
+ * window, at least one), and their inner width.
+ */
+export function shelfBays(available: number): { bays: number; bayWidth: number } {
+  const bays = Math.max(1, Math.round((available + POST_SPACE) / (BAY_TARGET_WIDTH + POST_SPACE)));
+  return { bays, bayWidth: Math.max(0, (available - (bays - 1) * POST_SPACE) / bays) };
+}
+
+/** Left edge of bay `bay`, from the shelf's padding, px. */
+export const bayLeft = (bay: number, bayWidth: number) => bay * (bayWidth + POST_SPACE);
+
+/**
+ * Books flow left to right through the bays of a shelf (separated by posts), then on to the
+ * next shelf: a book that doesn't fit in what's left of a bay goes to the next one. A bay
+ * always takes at least one book. `width` includes the padding.
  */
 export function layoutShelves(widths: readonly number[], width: number): ShelfLayout {
   const available = Math.max(0, width - 2 * SHELF_PADDING_X);
-  const shelves: { start: number; end: number }[] = [];
+  const { bays, bayWidth } = shelfBays(available);
+  const shelves: ShelfRange[] = [];
   const shelfOf = new Int32Array(widths.length);
   const x = new Float64Array(widths.length);
   let start = 0;
+  let bay = 0;
+  let bayStart = 0;
   let used = 0;
   for (let i = 0; i < widths.length; i++) {
     const w = widths[i];
-    if (i > start && (used + SPINE_GAP + w > available || i - start >= MAX_BOOKS_PER_SHELF)) {
-      shelves.push({ start, end: i });
-      start = i;
+    if (i > bayStart && used + SPINE_GAP + w > bayWidth) {
+      bay++;
+      bayStart = i;
       used = 0;
+      if (bay === bays) {
+        shelves.push({ start, end: i });
+        start = i;
+        bay = 0;
+      }
     }
-    x[i] = i === start ? 0 : used + SPINE_GAP;
-    used = x[i] + w;
+    const inBay = i === bayStart ? 0 : used + SPINE_GAP;
+    used = inBay + w;
+    x[i] = bayLeft(bay, bayWidth) + inBay;
     shelfOf[i] = shelves.length;
   }
   if (widths.length) shelves.push({ start, end: widths.length });
-  return { shelves, shelfOf, x };
+  return { shelves, shelfOf, x, bays, bayWidth };
 }
 
 export type ShelfKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Home" | "End" | "PageUp" | "PageDown";
