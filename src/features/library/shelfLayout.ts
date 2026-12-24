@@ -14,10 +14,11 @@ export const RIBBON = "#FF5A5A";
 export const GOLD = "#E3C27A";
 export const PALE_GOLD = "#F2DFB0";
 /**
- * A cover slice is darkened (shown at this opacity over black) so pale gold reads on any cover,
- * even a white one.
+ * A cover slice keeps most of its color (shown at this opacity over black); its pale gold
+ * lettering gets a thin dark outline so it reads on any cover, even a white one.
  */
-export const COVER_OPACITY = 0.38;
+export const COVER_OPACITY = 0.62;
+export const LETTERING_OUTLINE = "#140E0A";
 
 const lettering = new Map<string, string>();
 

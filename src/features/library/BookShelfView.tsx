@@ -40,6 +40,7 @@ import { displayWithGap, dropTargetAt, moveDropTarget, plainDisplay, type ShelfD
 import {
   COVER_OPACITY,
   isShelfKey,
+  LETTERING_OUTLINE,
   moveOnShelf,
   PALE_GOLD,
   PLANK_BOTTOM,
@@ -118,7 +119,10 @@ const LETTERING_AT: Record<string, CSSProperties> = {};
 for (const head of [1, 2]) {
   for (const tail of [1, 2]) {
     DECOR[`${head}${tail}`] = decorStyle(head, tail);
-    LETTERING_AT[`${head}${tail}`] = { marginTop: DECOR_HEIGHT[head], marginBottom: DECOR_HEIGHT[tail] };
+    const margins = { marginTop: DECOR_HEIGHT[head], marginBottom: DECOR_HEIGHT[tail] };
+    LETTERING_AT[`${head}${tail}`] = margins;
+    // On a cover slice: a thin dark outline drawn under the letters (a stroke, cheaper than shadows).
+    LETTERING_AT[`${head}${tail}o`] = { ...margins, WebkitTextStroke: `2px ${LETTERING_OUTLINE}`, paintOrder: "stroke fill" };
   }
 }
 
@@ -815,7 +819,7 @@ const Spine = memo(function Spine({
         <span aria-hidden className="absolute inset-0" style={DECOR[bands]} />
         <div
           className="relative mx-[3px] flex min-h-0 flex-1 flex-col items-center overflow-hidden py-[6px]"
-          style={LETTERING_AT[bands]}
+          style={LETTERING_AT[cover ? `${bands}o` : bands]}
         >
           <span
             className="min-h-0 flex-1 overflow-hidden font-semibold text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
