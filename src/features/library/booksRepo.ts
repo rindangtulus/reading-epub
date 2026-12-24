@@ -1,5 +1,6 @@
 import { getDb } from "../../lib/db";
 import type { BookFields } from "./import/bookFields";
+import type { ShelfMove } from "./shelfDrag";
 
 /** One row of the `books` table (src-tauri/migrations/0001_init.sql). */
 export interface BookRecord extends BookFields {
@@ -123,4 +124,17 @@ export async function saveReadingPosition(id: number, position: SavedPosition): 
 export async function deleteBook(id: number): Promise<void> {
   const db = await getDb();
   await db.execute("DELETE FROM books WHERE id = $1", [id]);
+}
+
+/**
+ * A book's new place on the shelves (CLAUDE.md "Shelf" > Drag): it takes `to` and only the books
+ * it passed shift by one, in a single statement.
+ */
+export async function saveShelfMove(move: ShelfMove): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    `UPDATE books SET shelf_order = CASE WHEN id = $1 THEN $2 ELSE shelf_order + $3 END
+     WHERE id = $1 OR (shelf_order BETWEEN $4 AND $5)`,
+    [move.id, move.to, move.delta, move.lo, move.hi],
+  );
 }

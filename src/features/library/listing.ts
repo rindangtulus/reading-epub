@@ -1,6 +1,6 @@
 /** Pure helpers for the Library views: search, sort, and "terakhir dibaca" labels. */
 
-export type SortKey = "title" | "author" | "last_opened" | "added" | "progress";
+export type SortKey = "title" | "author" | "last_opened" | "added" | "progress" | "shelf";
 export type SortDir = "asc" | "desc";
 export interface SortState {
   key: SortKey;
@@ -13,7 +13,11 @@ export const SORT_OPTIONS: ReadonlyArray<{ key: SortKey; label: string; defaultD
   { key: "last_opened", label: "Terakhir dibaca", defaultDir: "desc" },
   { key: "added", label: "Tanggal ditambahkan", defaultDir: "desc" },
   { key: "progress", label: "Progres", defaultDir: "desc" },
+  { key: "shelf", label: "Urutan rak", defaultDir: "asc" },
 ];
+
+/** "Urutan rak" is always ascending (the first shelf first): its direction can't be changed. */
+export const hasDirection = (key: SortKey) => key !== "shelf";
 
 export const DEFAULT_SORT: SortState = { key: "title", dir: "asc" };
 
@@ -31,6 +35,8 @@ export interface ListableBook {
   progress: number;
   added_at: string;
   last_opened_at: string | null;
+  /** Position on the shelves ("Urutan rak"); books without one sort as 0. */
+  shelf_order?: number;
 }
 
 /** Lowercase, without diacritics, so "eneas" finds "Enéas". */
@@ -55,7 +61,7 @@ const collator = new Intl.Collator("id", { numeric: true, sensitivity: "base" })
  * ties fall back to title, then id, so the order is stable.
  */
 export function sortBooks<T extends ListableBook>(books: readonly T[], sort: SortState): T[] {
-  const sign = sort.dir === "asc" ? 1 : -1;
+  const sign = sort.dir === "asc" || !hasDirection(sort.key) ? 1 : -1;
   const byTitle = (a: T, b: T) => collator.compare(a.title, b.title) || a.id - b.id;
 
   const primary = (a: T, b: T): number | null => {
@@ -70,6 +76,8 @@ export function sortBooks<T extends ListableBook>(books: readonly T[], sort: Sor
         return sign * compareIso(a.added_at, b.added_at);
       case "progress":
         return sign * (a.progress - b.progress);
+      case "shelf":
+        return (a.shelf_order ?? 0) - (b.shelf_order ?? 0);
     }
   };
 

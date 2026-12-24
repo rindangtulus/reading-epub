@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "../../lib/icons";
+import { IconClose, IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "../../lib/icons";
 import { PageHeader } from "../../lib/PageHeader";
 import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
 import { useSetting } from "../../lib/settings";
@@ -13,8 +13,9 @@ import { BookDetailDialog } from "./detail/BookDetailDialog";
 import type { BookSummary } from "./booksRepo";
 import { primaryButton, secondaryButton } from "./buttons";
 import { ImportStatus } from "./ImportStatus";
+import { useShelfHintClosed } from "./librarySettings";
 import { LibraryToolbar } from "./LibraryToolbar";
-import { DEFAULT_SORT, filterBooks, formatProgress, isSortState, sortBooks } from "./listing";
+import { DEFAULT_SORT, filterBooks, formatProgress, isSortState, sortBooks, type SortState } from "./listing";
 import type { LibraryApi } from "./useLibrary";
 import type { SidebarTab } from "../reader/ReaderSidebar";
 
@@ -143,6 +144,8 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
 
   const busy = progress != null;
   const searching = deferredQuery.trim() !== "";
+  // Books are arranged on the Shelf, in shelf order, over the whole Library (no search).
+  const arrangeable = view === "shelf" && sort.key === "shelf" && !searching && query.trim() === "";
 
   return (
     <div className="flex h-full flex-col">
@@ -196,6 +199,15 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
         />
       )}
 
+      {loaded && viewLoaded && view === "shelf" && books.length > 0 && (
+        <ShelfArrangeBar
+          sort={sort}
+          searching={searching || query.trim() !== ""}
+          onUseShelfOrder={() => setSort({ key: "shelf", dir: "asc" })}
+          onClearSearch={() => setQuery("")}
+        />
+      )}
+
       <div className="min-h-0 flex-1">
         {!loaded || !viewLoaded ? null : books.length === 0 ? (
           <EmptyState
@@ -211,7 +223,23 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
         ) : (
           // The selection is shared: switching views keeps the same book selected.
           (() => {
-            const View = view === "grid" ? BookGridView : view === "shelf" ? BookShelfView : BookListView;
+            if (view === "shelf") {
+              return (
+                <BookShelfView
+                  ref={listRef}
+                  books={shown}
+                  missing={missing}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  onDetail={openDetail}
+                  onOpen={(book) => onOpenBook(book)}
+                  onRelocate={onRelocate}
+                  arrangeable={arrangeable}
+                  onArrange={library.moveOnShelf}
+                />
+              );
+            }
+            const View = view === "grid" ? BookGridView : BookListView;
             return (
               <View
                 ref={listRef}
@@ -246,3 +274,62 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
   );
 }
 
+/**
+ * The thin bar above the shelves (CLAUDE.md "Shelf" > Drag): why books can't be arranged right
+ * now (another sort, a search), each with its fix, else the keys for arranging, which can be
+ * closed for good.
+ */
+function ShelfArrangeBar({
+  sort,
+  searching,
+  onUseShelfOrder,
+  onClearSearch,
+}: {
+  sort: SortState;
+  searching: boolean;
+  onUseShelfOrder(): void;
+  onClearSearch(): void;
+}) {
+  const [hintClosed, setHintClosed, hintLoaded] = useShelfHintClosed();
+  const otherSort = sort.key !== "shelf";
+  const link =
+    "rounded px-1.5 py-0.5 font-medium text-ink underline underline-offset-2 hover:bg-app " +
+    "focus-visible:outline-2 focus-visible:outline-accent";
+  if (!otherSort && !searching && (hintClosed || !hintLoaded)) return null;
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-panel px-6 py-1.5 text-caption text-muted">
+      {otherSort && (
+        <p className="flex items-center gap-1">
+          Pilih Urutan rak untuk menyusun buku.
+          <button type="button" className={link} onClick={onUseShelfOrder}>
+            Pakai Urutan rak
+          </button>
+        </p>
+      )}
+      {searching && (
+        <p className="flex items-center gap-1">
+          Hapus pencarian untuk menyusun buku.
+          <button type="button" className={link} onClick={onClearSearch}>
+            Hapus pencarian
+          </button>
+        </p>
+      )}
+      {!otherSort && !searching && (
+        <>
+          <p className="min-w-0 flex-1">
+            Seret buku untuk menyusun · Keyboard: Spasi angkat, panah pindah, Spasi lepas, Esc batal
+          </p>
+          <button
+            type="button"
+            onClick={() => setHintClosed(true)}
+            aria-label="Tutup petunjuk menyusun buku"
+            title="Tutup petunjuk"
+            className="-mr-2 rounded p-1 hover:bg-app focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <IconClose width={14} height={14} />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

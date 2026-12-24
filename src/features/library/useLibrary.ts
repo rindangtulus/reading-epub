@@ -16,6 +16,7 @@ import {
   findBookByHash,
   listBooks,
   markBookOpened,
+  saveShelfMove,
   updateBookFile,
   type BookSummary,
   type SavedPosition,
@@ -24,6 +25,7 @@ import { errorMessage } from "./import/errors";
 import { importEpub, type ImportOutcome } from "./import/importEpub";
 import { findEpubFiles } from "./import/scanFolder";
 import { summarize, type ImportProgress, type ImportSummary } from "./import/summary";
+import { applyShelfMove, planShelfMove } from "./shelfDrag";
 
 /** How many file-existence checks run at once when the Library loads. */
 const EXISTS_CONCURRENCY = 4;
@@ -58,6 +60,12 @@ export interface LibraryApi {
   removeBook(book: BookSummary): Promise<boolean>;
   /** Shows the EPUB in the system file manager. */
   revealFile(book: BookSummary): void;
+  /**
+   * Arranging the Shelf: puts book `id` before the `target`-th of the other books in shelf order
+   * (their count: after the last). Shown at once, saved right away; on failure the saved order
+   * is loaded again and a notice says so.
+   */
+  moveOnShelf(id: number, target: number): void;
 }
 
 export function useLibrary(): LibraryApi {
@@ -282,6 +290,24 @@ export function useLibrary(): LibraryApi {
     [setMissing],
   );
 
+  const booksRef = useRef(books);
+  booksRef.current = books;
+  const moveOnShelf = useCallback((id: number, target: number) => {
+    const ordered = booksRef.current.slice().sort((a, b) => a.shelf_order - b.shelf_order || a.id - b.id);
+    const move = planShelfMove(ordered, id, target);
+    if (!move) return;
+    setBooks((prev) => applyShelfMove(prev, move));
+    saveShelfMove(move).catch(async (err: unknown) => {
+      console.error(err);
+      setNotice(`Urutan rak tidak tersimpan: ${errorMessage(err)}`);
+      try {
+        setBooks(await listBooks());
+      } catch (reloadErr) {
+        console.error(reloadErr);
+      }
+    });
+  }, []);
+
   const revealFile = useCallback((book: BookSummary) => {
     revealItemInDir(book.file_path).catch((err: unknown) => {
       console.error(err);
@@ -308,5 +334,6 @@ export function useLibrary(): LibraryApi {
     updatePosition,
     removeBook,
     revealFile,
+    moveOnShelf,
   };
 }

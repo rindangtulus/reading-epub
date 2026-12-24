@@ -1,6 +1,6 @@
 import { forwardRef, type KeyboardEvent } from "react";
 import { IconArrowUp, IconClose, IconSearch } from "../../lib/icons";
-import { SORT_OPTIONS, type SortKey, type SortState } from "./listing";
+import { hasDirection, SORT_OPTIONS, type SortKey, type SortState } from "./listing";
 
 interface LibraryToolbarProps {
   query: string;
@@ -88,14 +88,23 @@ export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(
         <button
           type="button"
           onClick={() => onSortChange({ ...sort, dir: sort.dir === "asc" ? "desc" : "asc" })}
-          aria-label={sort.dir === "asc" ? "Urutan naik; ubah ke turun" : "Urutan turun; ubah ke naik"}
-          title={sort.dir === "asc" ? "Naik" : "Turun"}
-          className={`${control} flex w-8 items-center justify-center hover:bg-panel`}
+          disabled={!hasDirection(sort.key)}
+          aria-label={
+            !hasDirection(sort.key)
+              ? "Urutan rak selalu naik"
+              : sort.dir === "asc"
+                ? "Urutan naik; ubah ke turun"
+                : "Urutan turun; ubah ke naik"
+          }
+          title={!hasDirection(sort.key) ? "Urutan rak selalu naik" : sort.dir === "asc" ? "Naik" : "Turun"}
+          className={`${control} flex w-8 items-center justify-center enabled:hover:bg-panel disabled:opacity-45`}
         >
           <IconArrowUp
             width={16}
             height={16}
-            className={sort.dir === "desc" ? "rotate-180 transition-transform" : "transition-transform"}
+            className={
+              sort.dir === "desc" && hasDirection(sort.key) ? "rotate-180 transition-transform" : "transition-transform"
+            }
           />
         </button>
       </div>

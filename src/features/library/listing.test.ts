@@ -3,6 +3,7 @@ import {
   filterBooks,
   formatProgress,
   formatRelative,
+  hasDirection,
   isSortState,
   sortBooks,
   type ListableBook,
@@ -59,6 +60,15 @@ describe("sortBooks", () => {
   it("sorts by date added and progress", () => {
     expect(ids(sortBooks(books, { key: "added", dir: "desc" }))).toEqual([1, 4, 3, 2]);
     expect(ids(sortBooks(books, { key: "progress", dir: "desc" }))).toEqual([2, 1, 4, 3]);
+  });
+
+  it("Urutan rak: by shelf_order, always ascending", () => {
+    const shelved = [book(1, { shelf_order: 3 }), book(2, { shelf_order: 1 }), book(3, { shelf_order: 2 })];
+    expect(ids(sortBooks(shelved, { key: "shelf", dir: "asc" }))).toEqual([2, 3, 1]);
+    expect(ids(sortBooks(shelved, { key: "shelf", dir: "desc" }))).toEqual([2, 3, 1]);
+    expect(hasDirection("shelf")).toBe(false);
+    expect(hasDirection("title")).toBe(true);
+    expect(isSortState({ key: "shelf", dir: "asc" })).toBe(true);
   });
 
   it("does not mutate the input", () => {

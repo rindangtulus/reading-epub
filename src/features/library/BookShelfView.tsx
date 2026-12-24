@@ -10,7 +10,20 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useDraggable,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useHoverPauseWhileScrolling } from "../../lib/useHoverPauseWhileScrolling";
 import type { BookListViewHandle } from "./BookListView";
@@ -18,9 +31,9 @@ import { useCoverSrc } from "./BookThumb";
 import type { BookSummary } from "./booksRepo";
 import { useSpineStyle, type SpineStyle } from "./librarySettings";
 import { formatProgress } from "./listing";
+import { displayWithGap, dropTargetAt, moveDropTarget, plainDisplay, type ShelfDisplay } from "./shelfDrag";
 import {
   isShelfKey,
-  layoutShelves,
   moveOnShelf,
   PLANK_BOTTOM,
   PLANK_HEIGHT,
@@ -32,7 +45,6 @@ import {
   SPINE_MAX_HEIGHT,
   spineHeight,
   spineWidth,
-  type ShelfLayout,
   WOOD_DARK,
   WOOD_LIGHT,
 } from "./shelfLayout";
@@ -48,6 +60,12 @@ interface BookShelfViewProps {
   onOpen(book: BookSummary): void;
   /** Same entry point as onOpen when the file is missing ("Cari ulang"). */
   onRelocate(book: BookSummary): void;
+  /**
+   * Books can be arranged ("Urutan rak", no search): `books` is then the whole Library in shelf
+   * order. Dropping book `id` before the `target`-th of the other books calls onArrange.
+   */
+  arrangeable?: boolean;
+  onArrange?(id: number, target: number): void;
 }
 
 const spineId = (id: number) => `library-book-${id}`;
@@ -75,13 +93,65 @@ const PLANK: CSSProperties = {
   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), 0 8px 12px -2px rgba(0,0,0,0.55)",
 };
 
+/** The dragged book leans a little (CLAUDE.md "Shelf" > Drag). */
+const TILT = "rotate(4deg)";
+
+const count = new Intl.NumberFormat("id");
+
+/** Auto-scroll while dragging: how close to the top/bottom edge it starts, and its top speed. */
+const AUTO_SCROLL_EDGE = 72;
+const AUTO_SCROLL_MAX_SPEED = 24;
+
+/** A book being moved: by the pointer (it follows it) or the keyboard (it stands in the gap). */
+interface Drag {
+  index: number;
+  target: number;
+  mode: "pointer" | "keyboard";
+}
+
+/** Where the gap is, for announcements: "rak 2, posisi 5 dari 1.053". */
+function placeText(display: ShelfDisplay, target: number): string {
+  const { layout, gapSlot } = display;
+  const shelf = layout.shelfOf[gapSlot];
+  const onShelf = gapSlot - layout.shelves[shelf].start + 1;
+  return `rak ${count.format(shelf + 1)}, posisi ${count.format(onShelf)} di rak itu, urutan ${count.format(target + 1)} dari ${count.format(display.slots.length)}`;
+}
+
+const KEYBOARD_HELP =
+  "Urutan rak: tekan Spasi untuk mengangkat buku terpilih, panah untuk memindahnya, Spasi atau Enter untuk melepas, Esc untuk batal.";
+
+/** One draggable for the whole shelf: spines pass their pointer-down to it (see onPointerDown). */
+const DRAG_ID = "shelf-book";
+
+interface DragSource {
+  start(node: HTMLElement, event: ReactPointerEvent): void;
+}
+
+/**
+ * dnd-kit's draggable, once for all spines (a hook per spine would re-render hundreds of them
+ * when a drag starts and ends). A pressed spine becomes its node, so the overlay starts there.
+ */
+function PointerDragSource({ sourceRef }: { sourceRef: MutableRefObject<DragSource | null> }) {
+  const { listeners, setNodeRef } = useDraggable({ id: DRAG_ID });
+  useLayoutEffect(() => {
+    sourceRef.current = {
+      start(node, event) {
+        setNodeRef(node);
+        listeners?.onPointerDown?.(event);
+      },
+    };
+  });
+  return null;
+}
+
 /**
  * The Shelf view (CLAUDE.md "Library" > "Shelf"): book spines standing on dark wooden shelves,
  * flowing to the next shelf as the window allows; virtualized per shelf. Keyboard: a listbox
  * with aria-activedescendant like the List; left/right between books, up/down between shelves.
+ * With "Urutan rak", books are arranged by dragging them (pointer) or lifting them with Space.
  */
 export const BookShelfView = forwardRef<BookListViewHandle, BookShelfViewProps>(function BookShelfView(
-  { books, missing, selectedId, onSelect, onDetail, onOpen, onRelocate },
+  { books, missing, selectedId, onSelect, onDetail, onOpen, onRelocate, arrangeable = false, onArrange },
   ref,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -91,6 +161,8 @@ export const BookShelfView = forwardRef<BookListViewHandle, BookShelfViewProps>(
   const [style] = useSpineStyle();
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [announcement, setAnnouncement] = useState("");
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -102,7 +174,14 @@ export const BookShelfView = forwardRef<BookListViewHandle, BookShelfViewProps>(
   }, []);
 
   const widths = useMemo(() => books.map((b) => spineWidth(b.length_estimate, b.file_size)), [books]);
-  const layout = useMemo(() => layoutShelves(widths, width), [widths, width]);
+  const dragIndex = drag?.index ?? -1;
+  const dragTarget = drag?.target ?? -1;
+  // While a book is moved, the shelves show a gap at its drop target; the others make room.
+  const display = useMemo(
+    () => (dragIndex >= 0 ? displayWithGap(widths, dragIndex, dragTarget, width) : plainDisplay(widths, width)),
+    [widths, width, dragIndex, dragTarget],
+  );
+  const { layout } = display;
 
   const virtualizer = useVirtualizer({
     count: width ? layout.shelves.length : 0,
@@ -114,15 +193,21 @@ export const BookShelfView = forwardRef<BookListViewHandle, BookShelfViewProps>(
   });
 
   const selectedIndex = selectedId == null ? -1 : books.findIndex((b) => b.id === selectedId);
+  /** A book's slot on the shelves; the moved one stands in the gap. */
+  const slotOfBook = useCallback(
+    (index: number) => (index === dragIndex ? display.gapSlot : (display.slotOf[index] ?? -1)),
+    [display, dragIndex],
+  );
 
-  const reveal = useCallback(
-    (index: number) => {
-      const shelf = layout.shelfOf[index] ?? 0;
+  const revealSlot = useCallback(
+    (slot: number) => {
+      const shelf = layout.shelfOf[slot] ?? 0;
       if (shelf === 0) virtualizer.scrollToOffset(0);
       else virtualizer.scrollToIndex(shelf, { align: "auto" });
     },
     [virtualizer, layout],
   );
+  const reveal = useCallback((index: number) => revealSlot(slotOfBook(index)), [revealSlot, slotOfBook]);
 
   // The first layout (e.g. coming from another view), and a new width, which moves books to
   // other shelves: keep the selected one in view.
@@ -159,7 +244,177 @@ export const BookShelfView = forwardRef<BookListViewHandle, BookShelfViewProps>(
     [missing, onOpen, onRelocate],
   );
 
+  // ---- Moving books -------------------------------------------------------------------------
+
+  // Latest values for event handlers that live through a drag.
+  const live = useRef({ books, widths, width, display, drag, onArrange });
+  live.current = { books, widths, width, display, drag, onArrange };
+
+  /** "rak 2, posisi 5 …" of a drop target. */
+  const placeOf = (d: Drag) => {
+    const { widths: w, width: shelfWidth } = live.current;
+    return placeText(displayWithGap(w, d.index, d.target, shelfWidth), d.target);
+  };
+
+  // A new list (another sort, search, import …) or arranging turned off: drop the move.
+  useEffect(() => {
+    if (live.current.drag) setDrag(null);
+  }, [books, arrangeable]);
+
+  const finish = (d: Drag, drop: boolean) => {
+    const { books: list, onArrange: arrange } = live.current;
+    const book = list[d.index];
+    setDrag(null);
+    if (!book) return;
+    if (drop) {
+      setAnnouncement(`Dilepas: ${book.title}, ${placeOf(d)}.`);
+      arrange?.(book.id, d.target);
+    } else {
+      setAnnouncement(`Dibatalkan. ${book.title} kembali ke tempat semula.`);
+    }
+  };
+
+  // Keyboard: Space lifts the selected book, arrows move it, Space/Enter drops it, Esc cancels.
+  const pageShelves = () =>
+    Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? SHELF_HEIGHT) / SHELF_HEIGHT) - 1);
+
+  useEffect(() => {
+    if (drag?.mode === "keyboard") revealSlot(display.gapSlot);
+  }, [drag, display, revealSlot]);
+
+  // Pointer: the drop target follows the pointer, worked out from its coordinates and the pure
+  // layout (not from mounted elements), so a shelf that isn't rendered yet still works. Near the
+  // top or bottom edge the shelves scroll (faster closer to the edge), and the target is checked
+  // again as they move under a still pointer. (Our own loop: dnd-kit's auto-scroll looks for the
+  // scroll container from the pressed spine, which leaves the DOM when the drag starts.)
+  const pointer = useRef({ x: 0, y: 0 });
+  const pressedIndex = useRef(-1);
+  const dragSource = useRef<DragSource | null>(null);
+
+  const targetUnderPointer = useCallback((): number | null => {
+    const { drag: d, display: shown } = live.current;
+    const el = scrollRef.current;
+    if (!d || !el) return null;
+    const rect = el.getBoundingClientRect();
+    const y = pointer.current.y - rect.top + el.scrollTop - SHELVES_PADDING_TOP;
+    const shelf = Math.floor(y / SHELF_HEIGHT);
+    const x = pointer.current.x - rect.left - SHELF_PADDING_X;
+    return dropTargetAt(shown, shelf, x, d.target);
+  }, []);
+
+  const pointerDragging = drag?.mode === "pointer";
+  useEffect(() => {
+    if (!pointerDragging) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const target = targetUnderPointer();
+      if (target != null) setDrag((d) => (d && d.target !== target ? { ...d, target } : d));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const onMove = (e: PointerEvent) => {
+      pointer.current = { x: e.clientX, y: e.clientY };
+      schedule();
+    };
+    let scrollFrame = 0;
+    const autoScroll = () => {
+      const rect = scroller.getBoundingClientRect();
+      const edge = Math.min(AUTO_SCROLL_EDGE, rect.height / 4);
+      const { y } = pointer.current;
+      const depth = y < rect.top + edge ? y - (rect.top + edge) : y > rect.bottom - edge ? y - (rect.bottom - edge) : 0;
+      if (depth) {
+        const speed = Math.min(1, Math.abs(depth) / edge) * AUTO_SCROLL_MAX_SPEED;
+        scroller.scrollTop += Math.sign(depth) * Math.max(2, Math.round(speed));
+      }
+      scrollFrame = requestAnimationFrame(autoScroll);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    schedule();
+    scrollFrame = requestAnimationFrame(autoScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(scrollFrame);
+      window.removeEventListener("pointermove", onMove);
+      scroller.removeEventListener("scroll", schedule);
+    };
+  }, [pointerDragging, targetUnderPointer]);
+
+  const onContentPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!arrangeable || drag) return;
+    const spine = (e.target as Element).closest<HTMLElement>("[data-book-index]");
+    if (!spine) return;
+    pressedIndex.current = Number(spine.dataset.bookIndex);
+    pointer.current = { x: e.clientX, y: e.clientY };
+    dragSource.current?.start(spine, e);
+  };
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  const onDragStart = (_: DragStartEvent) => {
+    const index = pressedIndex.current;
+    const book = books[index];
+    if (!book) return;
+    setHoveredId(null);
+    onSelect(book.id);
+    setDrag({ index, target: index, mode: "pointer" });
+  };
+  const onDragEnd = (_: DragEndEvent) => {
+    const d = live.current.drag;
+    if (d?.mode !== "pointer") return;
+    finish({ ...d, target: targetUnderPointer() ?? d.target }, true);
+  };
+  const onDragCancel = () => {
+    const d = live.current.drag;
+    if (d?.mode === "pointer") finish(d, false);
+  };
+
+  const announcements: Announcements = {
+    onDragStart: () => {
+      const book = live.current.books[pressedIndex.current];
+      return book ? `Diangkat: ${book.title}. Geser untuk memindah, lepas untuk menyimpan, Esc untuk batal.` : undefined;
+    },
+    onDragOver: () => undefined,
+    onDragEnd: () => undefined,
+    onDragCancel: () => undefined,
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const mods = e.altKey || e.ctrlKey || e.metaKey;
+    if (drag?.mode === "keyboard") {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(drag, false);
+      } else if ((e.key === " " || e.key === "Enter") && !mods) {
+        e.preventDefault();
+        finish(drag, true);
+      } else if (!mods && isShelfKey(e.key)) {
+        e.preventDefault();
+        const target = moveDropTarget(display, drag.target, e.key, pageShelves());
+        if (target !== drag.target) {
+          const next = { ...drag, target };
+          setDrag(next);
+          setAnnouncement(`${books[drag.index].title}: ${placeOf(next)}.`);
+        }
+      }
+      return;
+    }
+    if (drag) return;
+    if (e.key === " " && arrangeable && selectedIndex >= 0 && !mods && !e.shiftKey) {
+      e.preventDefault();
+      setHoveredId(null);
+      const d: Drag = { index: selectedIndex, target: selectedIndex, mode: "keyboard" };
+      setDrag(d);
+      setAnnouncement(
+        `Diangkat: ${books[selectedIndex].title}, ${placeOf(d)}. Panah untuk memindah, Spasi untuk melepas, Esc untuk batal.`,
+      );
+      return;
+    }
     if (e.key === "Enter" && selectedIndex >= 0 && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       const book = books[selectedIndex];
@@ -167,85 +422,161 @@ export const BookShelfView = forwardRef<BookListViewHandle, BookShelfViewProps>(
       else onDetail(book);
       return;
     }
-    if (e.altKey || e.ctrlKey || e.metaKey || !isShelfKey(e.key)) return;
+    if (mods || !isShelfKey(e.key)) return;
     e.preventDefault();
     setHoveredId(null);
-    const pageShelves = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? SHELF_HEIGHT) / SHELF_HEIGHT) - 1);
-    selectIndex(moveOnShelf(selectedIndex, e.key, layout, widths, pageShelves));
+    selectIndex(moveOnShelf(selectedIndex, e.key, layout, widths, pageShelves()));
   };
 
-  // The tooltip: the hovered spine, else the selected one while the shelf has keyboard focus.
-  const tipIndex =
-    hoveredId != null ? books.findIndex((b) => b.id === hoveredId) : focused ? selectedIndex : -1;
+  // The tooltip: the book lifted with the keyboard, else the hovered spine, else the selected
+  // one while the shelf has keyboard focus; none while a book follows the pointer.
+  const tipIndex = pointerDragging
+    ? -1
+    : drag?.mode === "keyboard"
+      ? drag.index
+      : hoveredId != null
+      ? books.findIndex((b) => b.id === hoveredId)
+      : focused
+        ? selectedIndex
+        : -1;
+  const tipSlot = tipIndex >= 0 ? slotOfBook(tipIndex) : -1;
+  const keyboardBook = drag?.mode === "keyboard" ? books[drag.index] : null;
+  const draggedBook = pointerDragging ? books[drag.index] : null;
 
   return (
-    <div
-      ref={scrollRef}
-      role="listbox"
-      aria-label="Rak buku"
-      aria-orientation="horizontal"
-      tabIndex={0}
-      aria-activedescendant={selectedIndex >= 0 ? spineId(books[selectedIndex].id) : undefined}
-      onKeyDown={onKeyDown}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onMouseLeave={() => setHoveredId(null)}
-      className="group h-full overflow-y-auto outline-none"
-      style={WOOD}
+    <DndContext
+      sensors={sensors}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={onDragCancel}
+      autoScroll={false}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: { draggable: KEYBOARD_HELP },
+      }}
     >
-      <div ref={contentRef} className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((row) => {
-          const { start, end } = layout.shelves[row.index];
-          return (
-            <ShelfRow
-              key={row.key}
-              top={row.start}
-              start={start}
-              end={end}
-              books={books}
-              layout={layout}
-              widths={widths}
-              style={style}
-              // Only the shelf holding the selection re-renders when it changes.
-              selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null}
-              missing={missing}
-              onSelect={onSelect}
-              onDetail={onDetail}
-              onHover={setHoveredId}
-            />
-          );
-        })}
+      <PointerDragSource sourceRef={dragSource} />
+      <div
+        ref={scrollRef}
+        role="listbox"
+        aria-label="Rak buku"
+        aria-orientation="horizontal"
+        aria-description={arrangeable ? KEYBOARD_HELP : undefined}
+        tabIndex={0}
+        aria-activedescendant={selectedIndex >= 0 ? spineId(books[selectedIndex].id) : undefined}
+        onKeyDown={onKeyDown}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          if (drag?.mode === "keyboard") finish(drag, false);
+        }}
+        onMouseLeave={() => setHoveredId(null)}
+        className="group h-full overflow-y-auto outline-none"
+        style={WOOD}
+      >
+        {/* No hover while a book follows the pointer (the content inherits pointer-events). */}
+        <div style={pointerDragging ? { pointerEvents: "none" } : undefined}>
+          <div
+            ref={contentRef}
+            className="relative w-full"
+            style={{ height: virtualizer.getTotalSize() }}
+            onPointerDown={onContentPointerDown}
+          >
+            {virtualizer.getVirtualItems().map((row) => {
+              const { start, end } = layout.shelves[row.index];
+              const hasGap = display.gapSlot >= start && display.gapSlot < end;
+              return (
+                <ShelfRow
+                  key={row.key}
+                  top={row.start}
+                  start={start}
+                  end={end}
+                  slots={display.slots}
+                  x={layout.x}
+                  widths={display.widths}
+                  books={books}
+                  style={style}
+                  // Only the shelf holding the selection re-renders when it changes.
+                  selectedId={
+                    selectedIndex >= 0 && slotOfBook(selectedIndex) >= start && slotOfBook(selectedIndex) < end
+                      ? selectedId
+                      : null
+                  }
+                  gapBook={hasGap ? keyboardBook : null}
+                  gapIndex={hasGap && keyboardBook ? dragIndex : -1}
+                  missing={missing}
+                  onSelect={onSelect}
+                  onDetail={onDetail}
+                  onHover={setHoveredId}
+                />
+              );
+            })}
 
-        {tipIndex >= 0 && virtualizer.getVirtualItems().some((r) => r.index === layout.shelfOf[tipIndex]) && (
-          <SpineTooltip
-            book={books[tipIndex]}
-            isMissing={missing.has(books[tipIndex].id)}
-            center={SHELF_PADDING_X + layout.x[tipIndex] + widths[tipIndex] / 2}
-            top={
-              SHELVES_PADDING_TOP +
-              layout.shelfOf[tipIndex] * SHELF_HEIGHT +
-              SHELF_TOP_SPACE +
-              SPINE_MAX_HEIGHT -
-              spineHeight(books[tipIndex].id) -
-              8
-            }
-            width={width}
-          />
-        )}
+            {tipSlot >= 0 && virtualizer.getVirtualItems().some((r) => r.index === layout.shelfOf[tipSlot]) && (
+              <SpineTooltip
+                book={books[tipIndex]}
+                isMissing={missing.has(books[tipIndex].id)}
+                center={SHELF_PADDING_X + layout.x[tipSlot] + display.widths[tipSlot] / 2}
+                top={
+                  SHELVES_PADDING_TOP +
+                  layout.shelfOf[tipSlot] * SHELF_HEIGHT +
+                  SHELF_TOP_SPACE +
+                  SPINE_MAX_HEIGHT -
+                  spineHeight(books[tipIndex].id) -
+                  8
+                }
+                width={width}
+              />
+            )}
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* The dragged book follows the pointer, leaning; the only shadow on the shelves. */}
+      <DragOverlay dropAnimation={null} zIndex={60}>
+        {draggedBook && (
+          <div
+            className="relative h-full w-full rounded-[2px]"
+            style={{ transform: TILT, boxShadow: "0 14px 24px -6px rgba(0,0,0,0.6)", cursor: "grabbing" }}
+          >
+            <Spine
+              book={draggedBook}
+              index={dragIndex}
+              x={0}
+              width={widths[dragIndex]}
+              height={spineHeight(draggedBook.id)}
+              style={style}
+              setSize={books.length}
+              selected={false}
+              lifted={false}
+              isMissing={missing.has(draggedBook.id)}
+              overlay
+            />
+          </div>
+        )}
+      </DragOverlay>
+
+      <div aria-live="assertive" className="sr-only">
+        {announcement}
+      </div>
+    </DndContext>
   );
 });
 
 interface ShelfRowProps {
   top: number;
+  /** Slots of this shelf. */
   start: number;
   end: number;
-  books: readonly BookSummary[];
-  layout: ShelfLayout;
+  slots: Int32Array;
+  x: Float64Array;
   widths: readonly number[];
+  books: readonly BookSummary[];
   style: SpineStyle;
   selectedId: number | null;
+  /** The book lifted with the keyboard, shown leaning in the gap (on its shelf only). */
+  gapBook: BookSummary | null;
+  gapIndex: number;
   missing: ReadonlySet<number>;
   onSelect(id: number): void;
   onDetail(book: BookSummary): void;
@@ -257,16 +588,67 @@ const ShelfRow = memo(function ShelfRow({
   top,
   start,
   end,
-  books,
-  layout,
+  slots,
+  x,
   widths,
+  books,
   style,
   selectedId,
+  gapBook,
+  gapIndex,
   missing,
   onSelect,
   onDetail,
   onHover,
 }: ShelfRowProps) {
+  const spines = [];
+  for (let s = start; s < end; s++) {
+    const index = slots[s];
+    if (index < 0) {
+      spines.push(
+        gapBook ? (
+          <Spine
+            key={gapBook.id}
+            book={gapBook}
+            index={gapIndex}
+            x={x[s]}
+            width={widths[s]}
+            height={spineHeight(gapBook.id)}
+            style={style}
+            setSize={books.length}
+            selected
+            lifted
+            isMissing={missing.has(gapBook.id)}
+            onSelect={onSelect}
+            onDetail={onDetail}
+            onHover={onHover}
+          />
+        ) : (
+          <DropGap key="gap" x={x[s]} width={widths[s]} />
+        ),
+      );
+      continue;
+    }
+    const book = books[index];
+    spines.push(
+      <Spine
+        key={book.id}
+        book={book}
+        index={index}
+        x={x[s]}
+        width={widths[s]}
+        height={spineHeight(book.id)}
+        style={style}
+        setSize={books.length}
+        selected={book.id === selectedId}
+        lifted={false}
+        isMissing={missing.has(book.id)}
+        onSelect={onSelect}
+        onDetail={onDetail}
+        onHover={onHover}
+      />,
+    );
+  }
   return (
     <div
       className="absolute inset-x-0"
@@ -277,23 +659,7 @@ const ShelfRow = memo(function ShelfRow({
         className="absolute"
         style={{ left: SHELF_PADDING_X, right: SHELF_PADDING_X, top: SHELF_TOP_SPACE, height: SPINE_MAX_HEIGHT }}
       >
-        {books.slice(start, end).map((book, i) => (
-          <Spine
-            key={book.id}
-            book={book}
-            x={layout.x[start + i]}
-            width={widths[start + i]}
-            height={spineHeight(book.id)}
-            style={style}
-            setSize={books.length}
-            position={start + i + 1}
-            selected={book.id === selectedId}
-            isMissing={missing.has(book.id)}
-            onSelect={onSelect}
-            onDetail={onDetail}
-            onHover={onHover}
-          />
-        ))}
+        {spines}
       </div>
       <div
         className="absolute"
@@ -303,31 +669,51 @@ const ShelfRow = memo(function ShelfRow({
   );
 });
 
+/** Where the dragged book would land: a gap as wide as it, with an accent line in the middle. */
+function DropGap({ x, width }: { x: number; width: number }) {
+  return (
+    <div aria-hidden className="absolute bottom-0 h-full" style={{ left: x, width }}>
+      <span
+        className="absolute inset-x-0 bottom-0 rounded-[2px]"
+        style={{ height: "82%", border: "1px dashed rgba(255,255,255,0.28)" }}
+      />
+      <span className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-accent" />
+    </div>
+  );
+}
+
 interface SpineProps {
   book: BookSummary;
+  /** Its index in the shown list. */
+  index: number;
   x: number;
   width: number;
   height: number;
   style: SpineStyle;
   setSize: number;
-  position: number;
   selected: boolean;
+  /** Lifted with the keyboard: it leans in the gap. */
+  lifted: boolean;
   isMissing: boolean;
-  onSelect(id: number): void;
-  onDetail(book: BookSummary): void;
-  onHover(id: number | null): void;
+  /** The copy following the pointer: not an option of the listbox, no events. */
+  overlay?: boolean;
+  onSelect?(id: number): void;
+  onDetail?(book: BookSummary): void;
+  onHover?(id: number | null): void;
 }
 
 const Spine = memo(function Spine({
   book,
+  index,
   x,
   width,
   height,
   style,
   setSize,
-  position,
   selected,
+  lifted,
   isMissing,
+  overlay = false,
   onSelect,
   onDetail,
   onHover,
@@ -339,21 +725,25 @@ const Spine = memo(function Spine({
   const textColor = cover ? "#FFFFFF" : book.spine_text_color;
   return (
     <div
-      id={spineId(book.id)}
-      role="option"
-      aria-selected={selected}
-      aria-setsize={setSize}
-      aria-posinset={position}
+      id={overlay ? undefined : spineId(book.id)}
+      role={overlay ? undefined : "option"}
+      aria-hidden={overlay || undefined}
+      aria-selected={overlay ? undefined : selected}
+      aria-setsize={overlay ? undefined : setSize}
+      aria-posinset={overlay ? undefined : index + 1}
       aria-label={book.author ? `${book.title}, ${book.author}` : book.title}
-      onMouseDown={() => onSelect(book.id)}
-      onClick={() => onDetail(book)}
-      onMouseEnter={() => onHover(book.id)}
+      data-book-index={overlay ? undefined : index}
+      onMouseDown={onSelect && (() => onSelect(book.id))}
+      onClick={onDetail && (() => onDetail(book))}
+      onMouseEnter={onHover && (() => onHover(book.id))}
       className={
-        "group/spine absolute bottom-0 cursor-pointer select-none " +
-        "transition-transform duration-150 ease-out hover:-translate-y-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0 " +
-        (selected ? "-translate-y-2 motion-reduce:translate-y-0" : "")
+        "group/spine absolute bottom-0 select-none " +
+        (overlay
+          ? ""
+          : "cursor-pointer transition-transform duration-150 ease-out hover:-translate-y-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ") +
+        (selected && !lifted ? "-translate-y-2 motion-reduce:translate-y-0" : "")
       }
-      style={{ left: x, width, height }}
+      style={{ left: x, width, height, transform: lifted ? `translateY(-8px) ${TILT}` : undefined }}
     >
       {reading && (
         <span

@@ -80,6 +80,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0006_dictionary_cache.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 7,
+            description: "shelf_order",
+            sql: include_str!("../migrations/0007_shelf_order.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
