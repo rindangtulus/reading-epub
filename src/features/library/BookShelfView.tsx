@@ -49,6 +49,7 @@ import {
   POST_SPACE,
   POST_WIDTH,
   RIBBON,
+  SHELF_MARK,
   SHELF_HEIGHT,
   SHELF_PADDING_X,
   SHELF_TOP_SPACE,
@@ -739,7 +740,7 @@ function Posts({ bays, bayWidth }: { bays: number; bayWidth: number }) {
   );
 }
 
-/** Where the dragged book would land: a gap as wide as it, with an accent line in the middle. */
+/** Where the dragged book would land: a gap as wide as it, with a light line in the middle. */
 function DropGap({ x, width }: { x: number; width: number }) {
   return (
     <div aria-hidden className="absolute bottom-0 h-full" style={{ left: x, width }}>
@@ -747,7 +748,10 @@ function DropGap({ x, width }: { x: number; width: number }) {
         className="absolute inset-x-0 bottom-0 rounded-[2px]"
         style={{ height: "82%", border: "1px dashed rgba(255,255,255,0.28)" }}
       />
-      <span className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-accent" />
+      <span
+        className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 rounded-full"
+        style={{ background: SHELF_MARK }}
+      />
     </div>
   );
 }
@@ -822,7 +826,6 @@ const Spine = memo(function Spine({
             right: Math.max(4, Math.round(width / 5)),
             background: RIBBON,
             clipPath: "polygon(0 0, 50% 28%, 100% 0, 100% 100%, 0 100%)",
-            boxShadow: "0 0 0 1px rgba(0,0,0,0.25)",
           }}
         />
       )}
@@ -830,10 +833,15 @@ const Spine = memo(function Spine({
         data-book-thumb={book.id}
         className={
           "relative flex h-full w-full flex-col overflow-hidden " +
-          (selected ? "outline-2 outline-offset-1 outline-accent " : "") +
+          (selected ? "outline-2 outline-offset-1 " : "") +
           (isMissing ? "opacity-40" : "")
         }
-        style={{ background: cover ? "#000" : book.spine_color, color: LETTERING, borderRadius: SPINE_RADIUS }}
+        style={{
+          background: cover ? "#000" : book.spine_color,
+          color: LETTERING,
+          borderRadius: SPINE_RADIUS,
+          outlineColor: selected ? SHELF_MARK : undefined,
+        }}
       >
         {cover && (
           <img
@@ -898,7 +906,7 @@ function SpineTooltip({
       <div className="max-w-full rounded-md border border-line bg-app px-3 py-2 text-center shadow-lg">
         <p className="line-clamp-2 text-body leading-5 font-medium break-words">{book.title}</p>
         {book.author && <p className="truncate text-caption text-muted">{book.author}</p>}
-        {status && <p className={`text-caption ${isMissing ? "text-red-600" : "text-muted"}`}>{status}</p>}
+        {status && <p className={`text-caption ${isMissing ? "text-error" : "text-muted"}`}>{status}</p>}
       </div>
     </div>
   );

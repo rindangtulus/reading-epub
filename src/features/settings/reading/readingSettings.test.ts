@@ -3,7 +3,6 @@ import globalCss from "../../../styles/global.css?raw";
 import { READER_FONTS } from "./readerFonts";
 import { DEFAULT_READING_SETTINGS, parseReadingSettings } from "./readingSettings";
 import { THEME_IDS, THEMES } from "./themes";
-import { contrastRatio, fromHex } from "../../../lib/color";
 
 const LICENSES = import.meta.glob<string>("../../../assets/fonts/*/OFL.txt", {
   eager: true,
@@ -92,15 +91,8 @@ describe("THEMES", () => {
       const t = THEMES[id];
       expect(vars, id).toEqual({
         bg: t.bg, text: t.text, panel: t.panel, border: t.border, muted: t.muted, accent: t.accent, "on-accent": t.onAccent,
-        chart: t.chart,
+        selected: t.selected, error: t.error, selection: t.selection,
       });
-    }
-  });
-
-  it("chart bars stand out from the background (≥ 3:1, WCAG non-text contrast)", () => {
-    for (const id of THEME_IDS) {
-      const t = THEMES[id];
-      expect(contrastRatio(fromHex(t.chart), fromHex(t.bg)), id).toBeGreaterThanOrEqual(3);
     }
   });
 });

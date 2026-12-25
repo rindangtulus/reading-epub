@@ -441,7 +441,7 @@ const VocabRow = memo(function VocabRow({ entry, meaning, date, top, setSize, po
       onClick={() => onOpen(w.id)}
       className={
         "absolute inset-x-0 flex cursor-pointer items-center gap-4 border-b border-line px-6 select-none " +
-        (selected ? "bg-accent/12 group-focus-visible:shadow-[inset_3px_0_0_var(--color-accent)]" : "hover:bg-panel/70")
+        (selected ? "bg-selected group-focus-visible:shadow-[inset_3px_0_0_var(--color-accent)]" : "hover:bg-panel/70")
       }
       style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
     >
@@ -475,7 +475,7 @@ const VocabRow = memo(function VocabRow({ entry, meaning, date, top, setSize, po
         }}
         aria-label={`Status: ${VOCAB_STATUS_LABELS[w.status]}. Ganti ke ${VOCAB_STATUS_LABELS[nextStatus(w.status)]}`}
         title={statusError ? "Status gagal diganti. Coba lagi." : `Klik: ganti ke ${VOCAB_STATUS_LABELS[nextStatus(w.status)]}`}
-        className={`w-36 shrink-0 rounded-full border px-2.5 py-1 text-caption font-medium hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent ${STATUS_CHIP[w.status]} ${statusError ? "border-red-600" : ""}`}
+        className={`w-36 shrink-0 rounded-full border px-2.5 py-1 text-caption font-medium hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent ${STATUS_CHIP[w.status]} ${statusError ? "border-error" : ""}`}
       >
         {VOCAB_STATUS_LABELS[w.status]}
       </button>

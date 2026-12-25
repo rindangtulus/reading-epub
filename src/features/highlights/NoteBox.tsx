@@ -94,7 +94,7 @@ export function NoteBox({ anchor, quote, initialNote, onSave, onClose }: NoteBox
       <div className="flex items-center justify-between gap-2">
         <p
           role={status === "error" ? "alert" : "status"}
-          className={"min-h-5 text-caption " + (status === "error" ? "text-red-600" : "text-muted")}
+          className={"min-h-5 text-caption " + (status === "error" ? "text-error" : "text-muted")}
         >
           {STATUS_TEXT[status]}
         </p>

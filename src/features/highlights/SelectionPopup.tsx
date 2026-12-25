@@ -166,7 +166,7 @@ export function SelectionPopup({
         )}
       </div>
       {error && (
-        <p role="alert" className="max-w-72 px-1.5 pb-0.5 text-caption text-red-600">
+        <p role="alert" className="max-w-72 px-1.5 pb-0.5 text-caption text-error">
           {error}
         </p>
       )}

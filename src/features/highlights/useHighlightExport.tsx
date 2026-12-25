@@ -59,7 +59,7 @@ export function ExportStatus({ state }: { state: ExportState }) {
   }
   if (state.kind === "error") {
     return (
-      <p role="alert" className="text-caption text-red-600">
+      <p role="alert" className="text-caption text-error">
         {state.message}
       </p>
     );

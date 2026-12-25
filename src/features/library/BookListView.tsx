@@ -193,7 +193,7 @@ const BookRow = memo(function BookRow({
       className={
         "group/row absolute inset-x-0 flex cursor-pointer items-center gap-4 border-b border-line px-6 select-none " +
         (selected
-          ? "bg-accent/12 group-focus-visible:shadow-[inset_3px_0_0_var(--color-accent)]"
+          ? "bg-selected group-focus-visible:shadow-[inset_3px_0_0_var(--color-accent)]"
           : "hover:bg-panel/70")
       }
       style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
@@ -210,7 +210,7 @@ const BookRow = memo(function BookRow({
           </p>
         )}
         {isMissing && (
-          <p className="truncate text-caption text-red-600" title={book.file_path}>
+          <p className="truncate text-caption text-error" title={book.file_path}>
             File tidak ditemukan
           </p>
         )}

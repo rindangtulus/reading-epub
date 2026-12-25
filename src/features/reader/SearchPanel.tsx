@@ -192,7 +192,7 @@ export function SearchPanel({
                     onClick={() => onGo(index)}
                     className={
                       "w-full rounded-md px-2 py-1.5 text-left text-body text-muted hover:bg-line/40 focus-visible:outline-2 focus-visible:outline-accent " +
-                      (index === current ? "bg-accent/15" : "")
+                      (index === current ? "bg-selected" : "")
                     }
                   >
                     <span className="line-clamp-3">

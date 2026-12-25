@@ -11,6 +11,11 @@ export const RIBBON = "#FF5A5A";
 
 /** Leather-bound look: one light cream for all lettering, straight on the spine (no label, no outline). */
 export const LETTERING = "#FFF5E1";
+/**
+ * The selected book's outline and the drop marker while dragging: the theme accent doesn't show
+ * on the dark wood (brown 2.5:1), so one light color for every theme (≥ 7:1, shelfLayout.test.ts).
+ */
+export const SHELF_MARK = "#F0D9B5";
 /** A cover slice keeps most of its color: shown at this opacity over black. */
 export const COVER_OPACITY = 0.62;
 

@@ -73,7 +73,7 @@ export function ExternalLinkToast({ link, onClose }: { link: BlockedLink; onClos
         <p className="mt-0.5 line-clamp-2 text-caption break-all text-muted select-text" title={link.href}>
           {displayUrl(link.href)}
         </p>
-        {copied === "failed" && <p className="mt-1 text-caption text-red-600">Link tidak bisa disalin.</p>}
+        {copied === "failed" && <p className="mt-1 text-caption text-error">Link tidak bisa disalin.</p>}
       </div>
       <button
         type="button"

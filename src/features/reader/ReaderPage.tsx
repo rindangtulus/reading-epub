@@ -784,7 +784,7 @@ export function ReaderPage({
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-app p-6 text-center">
               {fileMissing || errorMessage ? (
                 <>
-                  <p className="max-w-md text-body text-red-600" role="alert">
+                  <p className="max-w-md text-body text-error" role="alert">
                     {fileMissing
                       ? "File tidak ditemukan. Mungkin sudah dipindah, diganti nama, atau dihapus."
                       : errorMessage}

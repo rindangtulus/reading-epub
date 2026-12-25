@@ -11,8 +11,8 @@ import {
 } from "./removeBook";
 
 const dangerButton =
-  "inline-flex shrink-0 items-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-body font-medium text-white " +
-  "hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
+  "inline-flex shrink-0 items-center gap-2 rounded-md bg-error px-3 py-1.5 text-body font-medium text-app " +
+  "hover:bg-error/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
   "disabled:pointer-events-none disabled:opacity-50";
 
 type ExportState = { kind: "idle" } | { kind: "busy" } | { kind: "saved"; path: string } | { kind: "error"; message: string };

@@ -228,7 +228,7 @@ const BookCard = memo(function BookCard({
       className={
         "group/card flex shrink-0 cursor-pointer flex-col rounded-lg select-none " +
         "transition-transform duration-150 ease-out hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 " +
-        (selected ? "bg-accent/12 group-focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]" : "hover:bg-panel/70")
+        (selected ? "bg-selected group-focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]" : "hover:bg-panel/70")
       }
       style={{ width: metrics.cardWidth, padding: CARD_PADDING }}
     >
@@ -236,7 +236,7 @@ const BookCard = memo(function BookCard({
         <GridCover book={book} dim={isMissing} />
         {isMissing && (
           <span
-            className="absolute top-1.5 left-1.5 rounded bg-app/95 px-1.5 py-0.5 text-caption font-medium text-red-600 shadow-sm"
+            className="absolute top-1.5 left-1.5 rounded bg-app/95 px-1.5 py-0.5 text-caption font-medium text-error shadow-sm"
             title={book.file_path}
           >
             File tidak ditemukan

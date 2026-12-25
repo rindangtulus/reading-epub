@@ -31,6 +31,8 @@ function themeCSS(settings: ReadingSettings): string {
   const rules = [
     `html { color-scheme: ${t.colorScheme}; }`,
     `html, body { background-color: ${t.bg} !important; color: ${t.text} !important; }`,
+    // Selected text: the theme's selection color behind it; the text keeps its own color.
+    `::selection { background-color: ${t.selection} !important; }`,
   ];
   if (t.colorScheme === "dark") {
     // Publishers often color text black, unreadable on a dark page: use the theme's colors

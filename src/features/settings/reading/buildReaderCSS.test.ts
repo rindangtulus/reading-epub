@@ -28,15 +28,21 @@ describe("buildReaderCSS", () => {
   });
 
   it("colors the page with the theme's background and text", () => {
-    expect(css({ theme: "light" })).toContain("html, body { background-color: #FFFFFF !important; color: #1A1A1A !important; }");
-    expect(css({ theme: "sepia" })).toContain("background-color: #F4ECD8 !important; color: #5B4636 !important;");
-    expect(css({ theme: "dark" })).toContain("background-color: #1C1C1E !important; color: #D6D6D6 !important;");
+    expect(css({ theme: "light" })).toContain("html, body { background-color: #FDFAF5 !important; color: #2B211A !important; }");
+    expect(css({ theme: "sepia" })).toContain("background-color: #F4ECD8 !important; color: #4F3B2C !important;");
+    expect(css({ theme: "dark" })).toContain("background-color: #1E1A17 !important; color: #DDD3C7 !important;");
+  });
+
+  it("selected text gets the theme's selection color behind it and keeps its own color", () => {
+    expect(css({ theme: "light" })).toContain("::selection { background-color: #D8B48A !important; }");
+    expect(css({ theme: "sepia" })).toContain("::selection { background-color: #D0AE80 !important; }");
+    expect(css({ theme: "dark" })).toContain("::selection { background-color: #6A4C32 !important; }");
   });
 
   it("forces theme colors on every element only in the dark theme", () => {
     const dark = css({ theme: "dark" });
     expect(dark).toContain("body * { color: inherit !important; background-color: transparent !important; }");
-    expect(dark).toContain("body a:any-link, body a:any-link * { color: #5DB8DE !important; }");
+    expect(dark).toContain("body a:any-link, body a:any-link * { color: #D0A070 !important; }");
     expect(dark).toContain("color-scheme: dark");
     for (const theme of ["light", "sepia"] as const) {
       expect(css({ theme })).not.toContain("body *");

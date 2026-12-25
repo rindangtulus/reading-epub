@@ -23,8 +23,8 @@ export function ReadButton({ book, isMissing, visible, variant, onSelect, onActi
       : "absolute right-1.5 bottom-1.5 h-7 rounded-full border px-2.5 text-caption shadow-md group-hover/card:opacity-100 ";
   const look = isMissing
     ? variant === "row"
-      ? "border-red-600/40 text-red-600 hover:bg-red-600/10 "
-      : "border-red-600/40 bg-app text-red-600 hover:border-red-600 "
+      ? "border-error/40 text-error hover:bg-error/10 "
+      : "border-error/40 bg-app text-error hover:border-error "
     : "border-line bg-app text-ink hover:border-accent hover:text-accent ";
   return (
     <button

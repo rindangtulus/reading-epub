@@ -34,7 +34,7 @@ export function ImportStatus({ library }: { library: LibraryApi }) {
           <div className="min-w-0 flex-1">
             <p className="font-medium">{summaryLine(summary)}</p>
             {summary.failed.length > 0 && (
-              <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5 text-caption text-red-600">
+              <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5 text-caption text-error">
                 {summary.failed.map((f) => (
                   <li key={f.path} className="break-all" title={f.path}>
                     {failureLine(f)}
@@ -51,7 +51,7 @@ export function ImportStatus({ library }: { library: LibraryApi }) {
 
       {notice && (
         <div className="flex items-start gap-4 border-b border-line px-6 py-3 text-body" role="alert">
-          <p className="min-w-0 flex-1 text-red-600">{notice}</p>
+          <p className="min-w-0 flex-1 text-error">{notice}</p>
           <button type="button" className={secondaryButton} onClick={library.dismissNotice}>
             Tutup
           </button>

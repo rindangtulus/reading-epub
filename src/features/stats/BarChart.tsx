@@ -177,7 +177,7 @@ export function BarChart({ title, titleId, subtitle, label, bars, ticks, formatT
                   {h > 0 && (
                     <path
                       d={barPath(x, TOP + plotH - h, barW, h)}
-                      className="fill-chart"
+                      className="fill-accent"
                       opacity={active === i ? 0.7 : 1}
                     />
                   )}

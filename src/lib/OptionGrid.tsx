@@ -108,7 +108,7 @@ export function OptionGrid<T extends string>({
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent " +
               "disabled:pointer-events-none disabled:opacity-40 " +
               (o.wide ? "col-span-full " : "") +
-              (active ? "border-accent bg-accent/15 text-ink" : "border-line hover:bg-panel")
+              (active ? "border-accent bg-selected text-ink" : "border-line hover:bg-panel")
             }
           >
             {o.label}

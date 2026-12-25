@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio, fromHex } from "../../lib/color";
 import { THEME_IDS, THEMES } from "../settings/reading/themes";
+import { HIGHLIGHT_COLORS, highlightPaint, paintOver } from "../highlights/highlightColors";
 import { positionAt } from "./pageText";
 import { underlineColor, underlineSegments, UNDERLINE_WIDTH } from "./vocabUnderline";
 
@@ -9,6 +10,19 @@ describe("underlineColor", () => {
   it("stands out from the page in every theme (3:1, a line rather than text)", () => {
     for (const theme of THEME_IDS) {
       expect(contrastRatio(fromHex(underlineColor(theme)), fromHex(THEMES[theme].bg))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("still stands out inside each of the five highlights, drawn under or over the highlight (3:1)", () => {
+    for (const theme of THEME_IDS) {
+      const line = fromHex(underlineColor(theme));
+      const page = fromHex(THEMES[theme].bg);
+      for (const color of HIGHLIGHT_COLORS) {
+        const paint = highlightPaint(theme, color);
+        const highlighted = paintOver(page, paint);
+        expect(contrastRatio(paintOver(line, paint), highlighted), `${theme}/${color} under`).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(line, highlighted), `${theme}/${color} over`).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 });

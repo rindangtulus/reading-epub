@@ -104,7 +104,7 @@ export function ManageCollectionsDialog({ api, onClose }: { api: CollectionsApi;
             </button>
           </div>
           {createError && (
-            <p id="new-collection-error" role="alert" className="text-secondary text-red-600">
+            <p id="new-collection-error" role="alert" className="text-secondary text-error">
               {createError}
             </p>
           )}
@@ -139,7 +139,7 @@ export function ManageCollectionsDialog({ api, onClose }: { api: CollectionsApi;
                       </button>
                     </div>
                     {editing.error && (
-                      <p role="alert" className="text-secondary text-red-600">
+                      <p role="alert" className="text-secondary text-error">
                         {editing.error}
                       </p>
                     )}
@@ -180,7 +180,7 @@ export function ManageCollectionsDialog({ api, onClose }: { api: CollectionsApi;
                     </button>
                     <button
                       type="button"
-                      className={`${iconButton} hover:text-red-600`}
+                      className={`${iconButton} hover:text-error`}
                       onClick={() => void api.remove(c)}
                       aria-label={`Hapus koleksi ${c.name}`}
                       title="Hapus koleksi"

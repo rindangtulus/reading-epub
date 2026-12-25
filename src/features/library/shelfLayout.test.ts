@@ -7,6 +7,7 @@ import {
   PLANK_BOTTOM,
   PLANK_TOP,
   RIBBON,
+  SHELF_MARK,
   SHELF_PADDING_X,
   SPINE_GAP,
   BAY_TARGET_WIDTH,
@@ -171,6 +172,12 @@ describe("shelf colors", () => {
   it("the ribbon stands out on the wood and the planks (≥ 3:1, WCAG non-text contrast)", () => {
     for (const bg of [WOOD_DARK, WOOD_LIGHT, PLANK_TOP, PLANK_BOTTOM]) {
       expect(contrastRatio(fromHex(RIBBON), fromHex(bg)), bg).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("the selected book's outline and the drop marker stand out on the wood and the planks (≥ 3:1)", () => {
+    for (const bg of [WOOD_DARK, WOOD_LIGHT, PLANK_TOP, PLANK_BOTTOM]) {
+      expect(contrastRatio(fromHex(SHELF_MARK), fromHex(bg)), bg).toBeGreaterThanOrEqual(3);
     }
   });
 });

@@ -45,7 +45,7 @@ export function mergeLineRects(rects: readonly Box[]): Box[] {
 
 /** The hit on screen: a light fill with an outline in the accent color. */
 function drawSearchMark(rects: DOMRectList, options: Record<string, unknown> = {}): SVGElement {
-  const color = typeof options.color === "string" ? options.color : "#3BA9D3";
+  const color = typeof options.color === "string" ? options.color : THEMES.light.accent;
   const g = document.createElementNS(SVG_NS, "g");
   for (const box of mergeLineRects(Array.from(rects))) {
     const { left, top } = box;

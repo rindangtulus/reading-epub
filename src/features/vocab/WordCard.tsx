@@ -151,7 +151,7 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
       )}
 
       {error && (
-        <p role="alert" className="text-caption text-red-600">
+        <p role="alert" className="text-caption text-error">
           {error}
         </p>
       )}

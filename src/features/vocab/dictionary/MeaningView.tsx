@@ -105,7 +105,7 @@ export function PronounceButton({ word, lang, audio }: { word: string; lang: str
         );
       }}
     >
-      <IconVolume width={16} height={16} className={state === "error" ? "text-red-600" : undefined} />
+      <IconVolume width={16} height={16} className={state === "error" ? "text-error" : undefined} />
     </button>
   );
 }

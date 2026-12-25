@@ -251,7 +251,7 @@ export function BookDetailDialog({
           </div>
 
           {isMissing && (
-            <p className="text-body text-red-600" role="alert">
+            <p className="text-body text-error" role="alert">
               File tidak ditemukan. Mungkin sudah dipindah, diganti nama, atau dihapus.
             </p>
           )}

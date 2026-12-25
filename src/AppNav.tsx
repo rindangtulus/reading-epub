@@ -37,7 +37,7 @@ export function AppNav({ current, onNavigate }: AppNavProps) {
             className={
               "flex flex-col items-center gap-1 rounded-md px-1 py-2 text-label font-medium transition-colors " +
               "focus-visible:outline-2 focus-visible:outline-accent " +
-              (active ? "bg-accent/15 text-accent" : "text-muted hover:bg-line/60 hover:text-ink")
+              (active ? "bg-selected text-accent" : "text-muted hover:bg-line/60 hover:text-ink")
             }
           >
             <Icon width={22} height={22} />

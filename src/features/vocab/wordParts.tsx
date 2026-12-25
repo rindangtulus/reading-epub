@@ -61,7 +61,7 @@ export function NoteField({
       </label>
       <div className="flex min-h-5 items-center justify-between gap-2 text-caption text-muted">
         <span className="tabular-nums">{aside}</span>
-        <span role={status === "error" ? "alert" : "status"} className={status === "error" ? "text-red-600" : ""}>
+        <span role={status === "error" ? "alert" : "status"} className={status === "error" ? "text-error" : ""}>
           {NOTE_STATUS[status]}
         </span>
       </div>
@@ -129,7 +129,7 @@ export function DeleteWord({
         <button type="button" autoFocus onClick={() => onConfirming(false)} className={`${wordButton} border border-line hover:bg-panel`}>
           Batal
         </button>
-        <button type="button" onClick={onDelete} className={`${wordButton} bg-red-700 text-white hover:bg-red-800`}>
+        <button type="button" onClick={onDelete} className={`${wordButton} bg-error text-app hover:bg-error/90`}>
           Hapus
         </button>
       </div>

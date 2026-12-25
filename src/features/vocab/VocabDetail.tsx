@@ -166,7 +166,7 @@ export function VocabDetail({ entry, onClose, onOpenContext, onOpenSaved }: Voca
         </section>
 
         {error && (
-          <p role="alert" className="text-caption text-red-600">
+          <p role="alert" className="text-caption text-error">
             {error}
           </p>
         )}

@@ -114,7 +114,7 @@ export function CollectionPicker({ bookId, collections, index, onToggle, onCreat
             </button>
           </div>
           {error && (
-            <p role="alert" className="text-secondary text-red-600">
+            <p role="alert" className="text-secondary text-error">
               {error}
             </p>
           )}

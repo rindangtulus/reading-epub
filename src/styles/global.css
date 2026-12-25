@@ -11,47 +11,51 @@
 
 /*
  * Palet tema (CLAUDE.md "Palet tema"), dipakai UI aplikasi. Halaman buku memakai nilai yang sama
- * dari src/features/settings/reading/themes.ts (unit test menjaga keduanya tetap sama).
+ * dari src/features/settings/reading/themes.ts (unit test menjaga keduanya tetap sama, dan
+ * themeContrast.test.ts memeriksa kontras tiap pasangan warna).
  * Tema aktif dipilih lewat atribut data-theme di <html>, yang mengikuti tema baca. Tema baru:
  * tambah satu blok [data-theme="..."] berisi variabel --theme-* (dan satu entri di themes.ts).
- * Beda dari tabel CLAUDE.md, demi kontras WCAG AA (4,5:1): --theme-muted Sepia #75614D (bukan
- * #8A7560), dan teks di tombol aksen (--theme-on-accent) gelap, bukan putih. --theme-chart: warna
- * batang grafik Statistik (kontras ≥ 3:1 terhadap latar; aksen terang di latar terang hanya 2,7:1).
  */
 :root,
 [data-theme="light"] {
-  --theme-bg: #ffffff;
-  --theme-text: #1a1a1a;
-  --theme-panel: #f5f5f4;
-  --theme-border: #e4e4e2;
-  --theme-muted: #6b6b6b;
-  --theme-accent: #3ba9d3;
-  --theme-on-accent: #0b2a36;
-  --theme-chart: #2b8cb4;
+  --theme-bg: #fdfaf5;
+  --theme-text: #2b211a;
+  --theme-panel: #f5eee3;
+  --theme-border: #e3d8c8;
+  --theme-muted: #66574a;
+  --theme-accent: #85532f;
+  --theme-on-accent: #ffffff;
+  --theme-selected: #eadbc8;
+  --theme-error: #a32a1e;
+  --theme-selection: #d8b48a;
   color-scheme: light;
 }
 
 [data-theme="sepia"] {
   --theme-bg: #f4ecd8;
-  --theme-text: #5b4636;
+  --theme-text: #4f3b2c;
   --theme-panel: #ede3d1;
-  --theme-border: #dccfb8;
-  --theme-muted: #75614d;
-  --theme-accent: #3ba9d3;
-  --theme-on-accent: #0b2a36;
-  --theme-chart: #277fa4;
+  --theme-border: #d9cab0;
+  --theme-muted: #65513e;
+  --theme-accent: #7a4a28;
+  --theme-on-accent: #ffffff;
+  --theme-selected: #e0cfb2;
+  --theme-error: #98261b;
+  --theme-selection: #d0ae80;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --theme-bg: #1c1c1e;
-  --theme-text: #d6d6d6;
-  --theme-panel: #2a2a2d;
-  --theme-border: #3a3a3e;
-  --theme-muted: #8e8e93;
-  --theme-accent: #5db8de;
-  --theme-on-accent: #0b2a36;
-  --theme-chart: #5db8de;
+  --theme-bg: #1e1a17;
+  --theme-text: #ddd3c7;
+  --theme-panel: #2a2420;
+  --theme-border: #40372f;
+  --theme-muted: #a89a8b;
+  --theme-accent: #d0a070;
+  --theme-on-accent: #2a1b10;
+  --theme-selected: #3d3027;
+  --theme-error: #f0968a;
+  --theme-selection: #6a4c32;
   color-scheme: dark;
 }
 
@@ -105,7 +109,9 @@
   --color-muted: var(--theme-muted);
   --color-accent: var(--theme-accent);
   --color-on-accent: var(--theme-on-accent);
-  --color-chart: var(--theme-chart);
+  --color-selected: var(--theme-selected);
+  --color-error: var(--theme-error);
+  --color-selection: var(--theme-selection);
 }
 
 html,
@@ -118,12 +124,19 @@ body,
 body {
   background: var(--theme-bg);
   color: var(--theme-text);
+  /* Checkboxes and sliders: the accent, not the system blue. */
+  accent-color: var(--theme-accent);
   font-family: var(--font-sans);
   font-size: var(--text-body);
   line-height: var(--text-body--line-height);
   letter-spacing: var(--text-body--letter-spacing);
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Selected text: the theme's selection color behind it; the text keeps its own color. */
+::selection {
+  background-color: var(--theme-selection);
 }
 
 /* Detail Buku and other modal dialogs: fade the backdrop in, unless reduced motion is asked. */
