@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4A3324"/><stop offset="1" stop-color="#2B1D14"/>
+    </linearGradient>
+  </defs>
+  <!-- wood panel with a lighter rim, so it stays apart from a dark taskbar -->
+  <rect x="64" y="64" width="896" height="896" rx="196" fill="#7A5638"/>
+  <rect x="92" y="92" width="840" height="840" rx="170" fill="url(#wood)"/>
+  <!-- spines: few, wide, high-contrast shapes that survive 16 px -->
+  <rect x="196" y="300" width="168" height="472" rx="20" fill="#9A6236"/>
+  <rect x="384" y="214" width="188" height="558" rx="20" fill="#B23C2C"/>
+  <rect x="592" y="268" width="150" height="504" rx="20" fill="#3F7350"/>
+  <g transform="rotate(14 806 772)"><rect x="744" y="352" width="124" height="420" rx="20" fill="#E0B27E"/></g>
+  <!-- gold bands -->
+  <g fill="#F0C978">
+    <rect x="196" y="352" width="168" height="24"/><rect x="196" y="692" width="168" height="24"/>
+    <rect x="384" y="270" width="188" height="24"/><rect x="384" y="692" width="188" height="24"/>
+    <rect x="592" y="320" width="150" height="24"/><rect x="592" y="692" width="150" height="24"/>
+  </g>
+  <!-- label on the red book -->
+  <rect x="448" y="372" width="60" height="232" rx="12" fill="#F0D9B5"/>
+  <!-- ribbon, as on the Shelf -->
+  <path d="M500 214 L500 160 L530 184 L560 160 L560 214 Z" fill="#FF5A5A"/>
+  <!-- plank -->
+  <rect x="150" y="772" width="724" height="64" rx="12" fill="#8A6446"/>
+  <rect x="150" y="772" width="724" height="16" rx="8" fill="#B08560"/>
+</svg>
