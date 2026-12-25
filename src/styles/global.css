@@ -15,7 +15,8 @@
  * Tema aktif dipilih lewat atribut data-theme di <html>, yang mengikuti tema baca. Tema baru:
  * tambah satu blok [data-theme="..."] berisi variabel --theme-* (dan satu entri di themes.ts).
  * Beda dari tabel CLAUDE.md, demi kontras WCAG AA (4,5:1): --theme-muted Sepia #75614D (bukan
- * #8A7560), dan teks di tombol aksen (--theme-on-accent) gelap, bukan putih.
+ * #8A7560), dan teks di tombol aksen (--theme-on-accent) gelap, bukan putih. --theme-chart: warna
+ * batang grafik Statistik (kontras ≥ 3:1 terhadap latar; aksen terang di latar terang hanya 2,7:1).
  */
 :root,
 [data-theme="light"] {
@@ -26,6 +27,7 @@
   --theme-muted: #6b6b6b;
   --theme-accent: #3ba9d3;
   --theme-on-accent: #0b2a36;
+  --theme-chart: #2b8cb4;
   color-scheme: light;
 }
 
@@ -37,6 +39,7 @@
   --theme-muted: #75614d;
   --theme-accent: #3ba9d3;
   --theme-on-accent: #0b2a36;
+  --theme-chart: #277fa4;
   color-scheme: light;
 }
 
@@ -48,6 +51,7 @@
   --theme-muted: #8e8e93;
   --theme-accent: #5db8de;
   --theme-on-accent: #0b2a36;
+  --theme-chart: #5db8de;
   color-scheme: dark;
 }
 
@@ -101,6 +105,7 @@
   --color-muted: var(--theme-muted);
   --color-accent: var(--theme-accent);
   --color-on-accent: var(--theme-on-accent);
+  --color-chart: var(--theme-chart);
 }
 
 html,

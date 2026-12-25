@@ -1,7 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
-import { IconLibrary, IconSettings, IconVocab } from "./lib/icons";
+import { IconLibrary, IconSettings, IconStats, IconVocab } from "./lib/icons";
 
-export type AppPage = "library" | "vocab" | "settings";
+export type AppPage = "library" | "vocab" | "stats" | "settings";
 
 const ITEMS: ReadonlyArray<{
   page: AppPage;
@@ -10,6 +10,7 @@ const ITEMS: ReadonlyArray<{
 }> = [
   { page: "library", label: "Library", Icon: IconLibrary },
   { page: "vocab", label: "Vocab", Icon: IconVocab },
+  { page: "stats", label: "Statistik", Icon: IconStats },
   { page: "settings", label: "Pengaturan", Icon: IconSettings },
 ];
 

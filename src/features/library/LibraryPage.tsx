@@ -3,7 +3,7 @@ import { IconClose, IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "
 import { PageHeader } from "../../lib/PageHeader";
 import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
 import { useSetting } from "../../lib/settings";
-import { confirm } from "@tauri-apps/plugin-dialog";
+import { confirmStartOver } from "./detail/startOver";
 import { EmptyState } from "../../lib/EmptyState";
 import { fileExists } from "../../lib/openEpubFile";
 import { BookGridView } from "./BookGridView";
@@ -18,7 +18,7 @@ import { primaryButton, secondaryButton } from "./buttons";
 import { ImportStatus } from "./ImportStatus";
 import { useShelfHintClosed } from "./librarySettings";
 import { LibraryToolbar } from "./LibraryToolbar";
-import { DEFAULT_SORT, filterBooks, formatProgress, isSortState, sortBooks, type SortState } from "./listing";
+import { DEFAULT_SORT, filterBooks, isSortState, sortBooks, type SortState } from "./listing";
 import type { LibraryApi } from "./useLibrary";
 import type { SidebarTab } from "../reader/ReaderSidebar";
 
@@ -49,10 +49,20 @@ interface LibraryPageProps {
   focusRequest?: { bookId: number; nonce: number } | null;
   /** The focus request was carried out (so a later visit to the Library doesn't repeat it). */
   onFocusRequestDone?(): void;
+  /** A collection chip clicked elsewhere (Statistik's Detail Buku): show that collection. */
+  collectionRequest?: { id: number; nonce: number } | null;
 }
 
 /** Library: import actions, view toggle, search/sort, and the List, Grid and Shelf views. */
-export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRequest, onFocusRequestDone }: LibraryPageProps) {
+export function LibraryPage({
+  library,
+  onOpenBook,
+  onOpenVocab,
+  covered,
+  focusRequest,
+  onFocusRequestDone,
+  collectionRequest,
+}: LibraryPageProps) {
   const { books, loaded, missing, progress, relocate, setMissing, removeBook, revealFile } = library;
   const [view, setView, viewLoaded] = useSetting<LibraryView>("library.view", "list", isView);
   const [sort, setSort] = useSetting("library.sort", DEFAULT_SORT, isSortState);
@@ -71,6 +81,13 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
   useEffect(() => {
     if (collections.loaded && collectionLoaded && storedCollection != null && collectionId == null) setCollectionId(null);
   }, [collections.loaded, collectionLoaded, storedCollection, collectionId, setCollectionId]);
+  const handledCollection = useRef<number | null>(null);
+  useEffect(() => {
+    if (!collectionRequest || handledCollection.current === collectionRequest.nonce) return;
+    handledCollection.current = collectionRequest.nonce;
+    setQuery("");
+    setCollectionId(collectionRequest.id);
+  }, [collectionRequest, setCollectionId]);
   const activeCollection = collections.collections.find((c) => c.id === collectionId) ?? null;
   const positions = collectionId == null ? null : (collections.index.get(collectionId) ?? EMPTY_POSITIONS);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -118,18 +135,10 @@ export function LibraryPage({ library, onOpenBook, onOpenVocab, covered, focusRe
   );
   const closeDetail = useCallback(() => setDetailId(null), []);
 
-  // "Mulai dari awal" asks first: the saved position is replaced as soon as the first page is
-  // saved. "Baca lagi" (finished book) doesn't ask.
+  // "Mulai dari awal" asks first; "Baca lagi" (finished book) doesn't.
   const readFromStart = useCallback(
     async (book: BookSummary, options: { confirm: boolean }) => {
-      if (options.confirm) {
-        const ok = await confirm(
-          `Posisi baca terakhir (${formatProgress(book.progress)}) akan diganti; buku dibuka dari halaman pertama.`,
-          { title: "Mulai dari awal?", kind: "warning", okLabel: "Mulai dari awal", cancelLabel: "Batal" },
-        );
-        if (!ok) return;
-      }
-      onOpenBook(book, { fromStart: true });
+      if (await confirmStartOver(book, options.confirm)) onOpenBook(book, { fromStart: true });
     },
     [onOpenBook],
   );

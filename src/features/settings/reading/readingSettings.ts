@@ -5,6 +5,7 @@ import { isThemeId, type ThemeId } from "./themes";
 export type TextAlign = "publisher" | "left" | "justify" | "right";
 export type PageLayout = "single" | "spread";
 export type ReadingFlow = "paginated" | "scrolled";
+export type TimeLeftScope = "chapter" | "book";
 
 /**
  * Reading settings of the "Aa" panel (CLAUDE.md "Panel Pengaturan Baca"): global, for every
@@ -34,6 +35,10 @@ export interface ReadingSettings {
   chapterMarkers: boolean;
   /** Progress bar in the footer: a colored dot for each highlight. */
   highlightMarkers: boolean;
+  /** Footer: estimated reading time left (from the reading speed), like Kindle. */
+  timeLeft: boolean;
+  /** …to the end of the chapter or of the book. */
+  timeLeftScope: TimeLeftScope;
 }
 
 /** Ranges and steps of the number settings (CLAUDE.md "Daftar pengaturan"). */
@@ -65,6 +70,8 @@ export const DEFAULT_READING_SETTINGS: Readonly<ReadingSettings> = {
   cornerProgress: true,
   chapterMarkers: true,
   highlightMarkers: true,
+  timeLeft: false,
+  timeLeftScope: "chapter",
 };
 
 const oneOf =
@@ -74,6 +81,7 @@ const oneOf =
 const isTextAlign = oneOf<TextAlign>(["publisher", "left", "justify", "right"]);
 const isPageLayout = oneOf<PageLayout>(["single", "spread"]);
 const isFlow = oneOf<ReadingFlow>(["paginated", "scrolled"]);
+const isTimeLeftScope = oneOf<TimeLeftScope>(["chapter", "book"]);
 
 const number = (v: unknown, range: StepRange, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) ? snapToStep(v, range) : fallback;
@@ -101,5 +109,7 @@ export function parseReadingSettings(raw: unknown): ReadingSettings {
     cornerProgress: typeof v.cornerProgress === "boolean" ? v.cornerProgress : d.cornerProgress,
     chapterMarkers: typeof v.chapterMarkers === "boolean" ? v.chapterMarkers : d.chapterMarkers,
     highlightMarkers: typeof v.highlightMarkers === "boolean" ? v.highlightMarkers : d.highlightMarkers,
+    timeLeft: typeof v.timeLeft === "boolean" ? v.timeLeft : d.timeLeft,
+    timeLeftScope: isTimeLeftScope(v.timeLeftScope) ? v.timeLeftScope : d.timeLeftScope,
   };
 }

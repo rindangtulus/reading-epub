@@ -30,6 +30,10 @@ import { ProgressBar } from "./ProgressBar";
 import { HighlightList } from "../highlights/HighlightList";
 import { ExportStatus, useHighlightExport } from "../highlights/useHighlightExport";
 import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
+import { charsLeft, charsRead, FOLIATE_LOC_CHARS, stepFinish, type FinishState } from "./readingProgress";
+import { formatEstimate, secondsLeft } from "../stats/stats";
+import { useBookReading } from "../stats/useBookReading";
+import type { RelocateDetail } from "foliate-js/view.js";
 import { CHROME_ATTR, useAutoHideChrome } from "./useAutoHideChrome";
 import { useFoliateView } from "./useFoliateView";
 import { useReaderKeys } from "./useReaderKeys";
@@ -385,16 +389,31 @@ export function ReaderPage({
   const saverRef = useRef<PositionSaver | null>(null);
   const bookId = record.id;
   const initiallyFinished = useRef(record.progress >= 1);
+  // Finishes for the statistics (book_finishes): the first one, and re-reads (stepFinish). The
+  // state moves with every relocate; new finishes wait here for the next position write.
+  const finishState = useRef<FinishState>({
+    finishedBefore: record.finished_at != null,
+    rereadChars: record.reread_chars,
+  });
+  const pendingFinishes = useRef<string[]>([]);
   useEffect(() => {
     // finished_at marks the moment the end is reached, not every later visit to the last page.
     let atEndSaved = initiallyFinished.current;
     const saver = createPositionSaver(async (position) => {
+      const finishes = pendingFinishes.current.splice(0);
       const saved: SavedPosition = {
         cfi: position.cfi,
         progress: position.progress,
         finishedAt: position.finished && !atEndSaved ? new Date().toISOString() : null,
+        rereadChars: finishState.current.rereadChars,
+        finishes,
       };
-      await saveReadingPosition(bookId, saved);
+      try {
+        await saveReadingPosition(bookId, saved);
+      } catch (err) {
+        pendingFinishes.current.unshift(...finishes);
+        throw err;
+      }
       atEndSaved = position.finished;
       callbacks.current.onPositionSaved(saved);
     });
@@ -446,11 +465,25 @@ export function ReaderPage({
   // Reading sessions (active time only); a peek into a context isn't reading yet.
   const noteReading = useReadingSession(bookId, status === "ready" && !peeking);
 
+  // Where the reader is in the book, in bytes (statistics: how much a page turn read).
+  const bookChars = useCallback(
+    (detail: RelocateDetail) =>
+      record.length_estimate && record.length_estimate > 0
+        ? record.length_estimate
+        : (detail.location?.total ?? 0) * FOLIATE_LOC_CHARS,
+    [record.length_estimate],
+  );
+  const lastChars = useRef<number | null>(null);
+
   // Every page turn (relocate event) queues its position; the saver writes the latest one.
   // While peeking, only a page turned or a jump made by the reader ends it; a new layout
   // (window size, font) doesn't.
   useEffect(() => {
     if (status !== "ready" || !location) return;
+    const total = bookChars(location);
+    const here = (Number.isFinite(location.fraction) ? location.fraction : 0) * total;
+    const read = charsRead(lastChars.current, here, location.reason);
+    lastChars.current = here;
     if (peekingRef.current) {
       const reason = location.reason;
       const moved = reason === "page" || reason === "scroll" || reason === "snap" || reason === "navigation";
@@ -460,11 +493,40 @@ export function ReaderPage({
       callbacks.current.onOpened();
     }
     const next = positionFromRelocate(location, location.atEnd);
-    if (next) saverRef.current?.push(next);
+    if (next) {
+      const step = stepFinish(finishState.current, {
+        progress: next.progress,
+        finished: next.finished,
+        readChars: read,
+        bookChars: total,
+      });
+      finishState.current = step.state;
+      if (step.finishedNow) pendingFinishes.current.push(new Date().toISOString());
+      saverRef.current?.push(next);
+    }
     const reason = location.reason;
-    if (reason === "page" || reason === "scroll" || reason === "snap" || reason === "navigation") noteReading();
-  }, [status, location, noteReading]);
+    if (reason === "page" || reason === "scroll" || reason === "snap" || reason === "navigation") noteReading(read);
+  }, [status, location, noteReading, bookChars]);
   const position = location ? positionFromRelocate(location, location.atEnd) : null;
+
+  // Footer: reading time left in the chapter or the book (setting, default off); hidden while
+  // there is too little reading to know the speed, and once the book is finished.
+  const { speed } = useBookReading(bookId);
+  const timeLeft =
+    settings.timeLeft && speed && ready && location && position && !position.finished
+      ? formatEstimate(
+          secondsLeft(
+            charsLeft(
+              settings.timeLeftScope,
+              location.fraction,
+              bookChars(location),
+              markers.chapters.map((c) => c.fraction),
+              location.time?.section,
+            ),
+            speed,
+          ),
+        ) + (settings.timeLeftScope === "chapter" ? " lagi di bab" : " lagi di buku")
+      : null;
 
   useReaderKeys({
     onLeft: goLeft,
@@ -761,8 +823,20 @@ export function ReaderPage({
           theme={settings.theme}
           onSeek={(f) => void getView()?.goToFraction(f)}
         />
-        <span className="shrink-0 tabular-nums" title="Progres buku">
-          {ready && position ? formatProgress(position.progress) : ""}
+        <span className="flex shrink-0 items-center gap-2 tabular-nums">
+          {timeLeft && (
+            <span
+              title={
+                speed?.source === "all"
+                  ? "Perkiraan sisa waktu baca, dari kecepatan bacamu di semua buku"
+                  : "Perkiraan sisa waktu baca, dari kecepatan bacamu di buku ini"
+              }
+            >
+              {timeLeft}
+              <span aria-hidden="true"> ·</span>
+            </span>
+          )}
+          <span title="Progres buku">{ready && position ? formatProgress(position.progress) : ""}</span>
         </span>
       </footer>
 

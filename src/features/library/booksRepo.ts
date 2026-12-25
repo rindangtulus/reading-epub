@@ -18,11 +18,16 @@ export interface BookRecord extends BookFields {
   last_opened_at: string | null;
   /** Last time the book was read to its end, ISO 8601; null if never. */
   finished_at: string | null;
+  /**
+   * A re-read of a finished book in progress: bytes read since it began (readingProgress
+   * stepFinish); null when none.
+   */
+  reread_chars: number | null;
 }
 
 export type NewBook = Omit<
   BookRecord,
-  "id" | "shelf_order" | "progress" | "last_cfi" | "added_at" | "last_opened_at" | "finished_at"
+  "id" | "shelf_order" | "progress" | "last_cfi" | "added_at" | "last_opened_at" | "finished_at" | "reread_chars"
 >;
 
 const COLUMNS = [
@@ -48,7 +53,7 @@ export type BookSummary = Omit<BookRecord, "description">;
 
 const SUMMARY_COLUMNS = `id, file_path, file_hash, file_size, title, author, publisher, language,
   published_date, series, series_index, cover_file, spine_color, spine_text_color,
-  length_estimate, shelf_order, progress, last_cfi, added_at, last_opened_at, finished_at`;
+  length_estimate, shelf_order, progress, last_cfi, added_at, last_opened_at, finished_at, reread_chars`;
 
 /** All books, unsorted (the views sort in memory). */
 export async function listBooks(): Promise<BookSummary[]> {
@@ -109,15 +114,26 @@ export interface SavedPosition {
   progress: number;
   /** ISO time when this position finished the book, else null (finished_at is kept). */
   finishedAt: string | null;
+  /** books.reread_chars after this position. */
+  rereadChars: number | null;
+  /** Finishes to record in book_finishes (ISO times; usually none). */
+  finishes: readonly string[];
 }
 
-/** Stores the reading position; finished_at changes only when this position finishes the book. */
+/**
+ * Stores the reading position; finished_at changes only when this position finishes the book.
+ * New finishes (the first one, or a re-read: readingProgress stepFinish) go to book_finishes.
+ */
 export async function saveReadingPosition(id: number, position: SavedPosition): Promise<void> {
   const db = await getDb();
   await db.execute(
-    "UPDATE books SET last_cfi = $1, progress = $2, finished_at = COALESCE($3, finished_at) WHERE id = $4",
-    [position.cfi, position.progress, position.finishedAt, id],
+    `UPDATE books SET last_cfi = $1, progress = $2, finished_at = COALESCE($3, finished_at), reread_chars = $4
+     WHERE id = $5`,
+    [position.cfi, position.progress, position.finishedAt, position.rereadChars, id],
   );
+  for (const at of position.finishes) {
+    await db.execute("INSERT INTO book_finishes (book_id, finished_at) VALUES ($1, $2)", [id, at]);
+  }
 }
 
 /** Removes the book's row. The EPUB file itself is never touched. */

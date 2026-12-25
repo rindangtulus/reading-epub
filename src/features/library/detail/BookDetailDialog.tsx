@@ -9,6 +9,8 @@ import { collectionsOfBook, type Collection, type CollectionIndex } from "../col
 import { ActionMenu } from "./ActionMenu";
 import { BookCover } from "./BookCover";
 import { BookDescription } from "./BookDescription";
+import { formatDuration, formatEstimate, secondsLeft } from "../../stats/stats";
+import { useBookReading } from "../../stats/useBookReading";
 import {
   estimatePages,
   formatDate,
@@ -137,6 +139,14 @@ export function BookDetailDialog({
 
   const series = formatSeries(book.series, book.series_index);
   const actions = readActions(book.progress);
+  // Statistik: time spent on this book, and an estimate of what is left (hidden without enough
+  // reading to know the speed, or once finished).
+  const reading = useBookReading(book.id, book.progress);
+  const readSeconds = reading.totals?.seconds ?? 0;
+  const left =
+    reading.speed && book.progress < 1 && book.length_estimate && book.length_estimate > 0
+      ? secondsLeft((1 - book.progress) * book.length_estimate, reading.speed)
+      : null;
   const runAction = (action: ReadAction) => {
     if (action.kind === "continue") onRead(book);
     else onReadFromStart(book, { confirm: action.kind === "restart" });
@@ -292,6 +302,23 @@ export function BookDetailDialog({
             {book.finished_at && (
               <p className="mt-0.5 text-caption text-muted tabular-nums">
                 Selesai dibaca: {formatRelative(book.finished_at)}
+              </p>
+            )}
+            {(readSeconds > 0 || left !== null) && (
+              <p className="mt-0.5 text-caption text-muted tabular-nums">
+                {readSeconds > 0 && <span>Waktu baca: {formatDuration(readSeconds)}</span>}
+                {readSeconds > 0 && left !== null && <span aria-hidden="true"> · </span>}
+                {left !== null && (
+                  <span
+                    title={
+                      reading.speed?.source === "all"
+                        ? "Dari kecepatan bacamu rata-rata di semua buku (data buku ini belum cukup)"
+                        : "Dari kecepatan bacamu di buku ini"
+                    }
+                  >
+                    Perkiraan sisa: {formatEstimate(left)}
+                  </span>
+                )}
               </p>
             )}
           </div>

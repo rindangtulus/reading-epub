@@ -12,17 +12,18 @@ const MOVE_THROTTLE_MS = 5_000;
 /**
  * Records reading sessions of a book (CLAUDE.md "Statistik" > sesi membaca), active time only:
  * see ActiveTimeTracker. While `counting` (the book is open and being read, not peeked into)
- * page turns (call the returned function), keys, clicks, wheel and pointer moves are activity;
+ * page turns (call the returned function, with the bytes the turn read: readingProgress.charsRead),
+ * keys, clicks, wheel and pointer moves are activity;
  * focus comes from the window itself (Tauri), since clicking into the book's iframe blurs the
  * page's own window object. The row is written once it has a second of active time, then every
  * minute, and finally when the Reader closes or the app closes.
  */
-export function useReadingSession(bookId: number, counting: boolean): () => void {
+export function useReadingSession(bookId: number, counting: boolean): (chars?: number) => void {
   const tracker = useRef<ActiveTimeTracker | null>(null);
   const countingRef = useRef(counting);
   countingRef.current = counting;
 
-  const activity = useRef<() => void>(() => {});
+  const activity = useRef<(chars?: number) => void>(() => {});
 
   useEffect(() => {
     const t = new ActiveTimeTracker();
@@ -46,9 +47,9 @@ export function useReadingSession(bookId: number, counting: boolean): () => void
       return chain;
     };
 
-    const note = () => {
+    const note = (chars = 0) => {
       if (!countingRef.current) return;
-      const finished = t.activity(Date.now());
+      const finished = t.activity(Date.now(), chars);
       if (finished) void write(finished, true);
     };
     activity.current = note;
@@ -61,7 +62,8 @@ export function useReadingSession(bookId: number, counting: boolean): () => void
       note();
     };
     const events = ["keydown", "pointerdown", "wheel"] as const;
-    for (const e of events) window.addEventListener(e, note, { passive: true, capture: true });
+    const onInput = () => note();
+    for (const e of events) window.addEventListener(e, onInput, { passive: true, capture: true });
     window.addEventListener("mousemove", onMove, { passive: true, capture: true });
 
     const pause = () => t.pause(Date.now());
@@ -89,7 +91,7 @@ export function useReadingSession(bookId: number, counting: boolean): () => void
       disposed = true;
       unregister();
       window.clearInterval(timer);
-      for (const e of events) window.removeEventListener(e, note, { capture: true });
+      for (const e of events) window.removeEventListener(e, onInput, { capture: true });
       window.removeEventListener("mousemove", onMove, { capture: true });
       document.removeEventListener("visibilitychange", onVisibility);
       unlistenFocus?.();
@@ -104,5 +106,5 @@ export function useReadingSession(bookId: number, counting: boolean): () => void
     if (counting) activity.current();
   }, [counting]);
 
-  return useCallback(() => activity.current(), []);
+  return useCallback((chars?: number) => activity.current(chars), []);
 }

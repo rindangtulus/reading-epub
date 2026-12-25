@@ -19,6 +19,8 @@ export interface ThemePalette {
   muted: string;
   accent: string;
   onAccent: string;
+  /** Bars of the Statistik charts: ≥ 3:1 against `bg` (the light accent is only 2.7:1). */
+  chart: string;
   /** For form controls and scrollbars inside the book. */
   colorScheme: "light" | "dark";
 }
@@ -33,6 +35,7 @@ export const THEMES: Readonly<Record<ThemeId, ThemePalette>> = {
     muted: "#6B6B6B",
     accent: "#3BA9D3",
     onAccent: "#0B2A36",
+    chart: "#2B8CB4",
     colorScheme: "light",
   },
   dark: {
@@ -44,6 +47,7 @@ export const THEMES: Readonly<Record<ThemeId, ThemePalette>> = {
     muted: "#8E8E93",
     accent: "#5DB8DE",
     onAccent: "#0B2A36",
+    chart: "#5DB8DE",
     colorScheme: "dark",
   },
   sepia: {
@@ -55,6 +59,7 @@ export const THEMES: Readonly<Record<ThemeId, ThemePalette>> = {
     muted: "#75614D",
     accent: "#3BA9D3",
     onAccent: "#0B2A36",
+    chart: "#277FA4",
     colorScheme: "light",
   },
 };

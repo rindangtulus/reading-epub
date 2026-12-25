@@ -6,6 +6,7 @@ import { useLibrary } from "./features/library/useLibrary";
 import { ReaderPage } from "./features/reader/ReaderPage";
 import type { SidebarTab } from "./features/reader/ReaderSidebar";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { StatsPage } from "./features/stats/StatsPage";
 import { useAutoFetch } from "./features/vocab/dictionary/useAutoFetch";
 import type { VocabContext } from "./features/vocab/vocabRepo";
 import { VocabPage } from "./features/vocab/VocabPage";
@@ -57,6 +58,13 @@ export default function App() {
     [books, openBook],
   );
 
+  // Statistik → Detail Buku → a collection chip: the Library, filtered on that collection.
+  const [collectionRequest, setCollectionRequest] = useState<{ id: number; nonce: number } | null>(null);
+  const showCollection = useCallback((id: number) => {
+    setCollectionRequest({ id, nonce: Date.now() });
+    setPage("library");
+  }, []);
+
   useAutoFetch();
 
   // Ctrl/Cmd+O: import one file into the Library, then open it.
@@ -91,6 +99,7 @@ export default function App() {
               covered={readerOpen}
               focusRequest={libraryFocus}
               onFocusRequestDone={clearLibraryFocus}
+              collectionRequest={collectionRequest}
             />
           )}
           {page === "vocab" && (
@@ -99,6 +108,16 @@ export default function App() {
               filterNonce={vocabFilter.nonce}
               covered={readerOpen}
               onOpenContext={openContext}
+            />
+          )}
+          {page === "stats" && (
+            <StatsPage
+              library={library}
+              onOpenBook={(book, options) => openBook(book, { ...options, from: "stats" })}
+              covered={readerOpen}
+              onOpenVocab={openVocab}
+              onShowCollection={showCollection}
+              onOpenLibrary={() => setPage("library")}
             />
           )}
           {page === "settings" && <SettingsPage />}
@@ -113,12 +132,13 @@ export default function App() {
             fromStart={reading?.fromStart ?? false}
             initialTab={reading?.tab}
             at={reading?.at}
-            backLabel={reading?.from === "vocab" ? "Vocab" : "Library"}
+            backLabel={reading?.from === "vocab" ? "Vocab" : reading?.from === "stats" ? "Statistik" : "Library"}
             onBack={() => {
-              const toVocab = reading?.from === "vocab";
+              const from = reading?.from ?? "library";
+              const to = from === "vocab" || from === "stats" ? from : "library";
               setReading(null);
-              setPage(toVocab ? "vocab" : "library");
-              if (!toVocab) setLibraryFocus({ bookId: readerBook.id, nonce: Date.now() });
+              setPage(to);
+              if (to === "library") setLibraryFocus({ bookId: readerBook.id, nonce: Date.now() });
             }}
             onPositionSaved={(position) => updatePosition(readerBook.id, position)}
             onOpened={() => markOpened(readerBook.id)}

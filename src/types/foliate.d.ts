@@ -68,6 +68,8 @@ declare module "foliate-js/view.js" {
     fraction: number;
     section?: { current: number; total: number };
     location?: { current: number; next: number; total: number };
+    /** Remaining size in foliate-js "time units" (1600 bytes): to the end of the section, of the book. */
+    time?: { section: number; total: number };
     tocItem?: TocItem | null;
     pageItem?: TocItem | null;
     cfi: string;

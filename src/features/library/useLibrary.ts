@@ -258,6 +258,7 @@ export function useLibrary(): LibraryApi {
               last_cfi: position.cfi,
               progress: position.progress,
               finished_at: position.finishedAt ?? b.finished_at,
+              reread_chars: position.rereadChars,
             }
           : b,
       ),

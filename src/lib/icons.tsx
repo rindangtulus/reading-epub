@@ -93,6 +93,12 @@ export const IconVocab = (p: IconProps) => (
   </svg>
 );
 
+export const IconStats = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="M3 20h18M6 16v-5M12 16V5M18 16V9" />
+  </svg>
+);
+
 export const IconSettings = (p: IconProps) => (
   <svg {...base} {...p}>
     <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />

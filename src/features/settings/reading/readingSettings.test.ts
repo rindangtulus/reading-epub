@@ -3,6 +3,7 @@ import globalCss from "../../../styles/global.css?raw";
 import { READER_FONTS } from "./readerFonts";
 import { DEFAULT_READING_SETTINGS, parseReadingSettings } from "./readingSettings";
 import { THEME_IDS, THEMES } from "./themes";
+import { contrastRatio, fromHex } from "../../../lib/color";
 
 const LICENSES = import.meta.glob<string>("../../../assets/fonts/*/OFL.txt", {
   eager: true,
@@ -15,7 +16,7 @@ describe("parseReadingSettings", () => {
     const stored = {
       theme: "dark", font: "literata", fontSize: 22, lineHeight: 1.8, margin: 10, paragraphSpacing: 0.5,
       indent: 1.5, textAlign: "left", hyphenation: false, pageLayout: "spread", flow: "scrolled",
-      cornerProgress: false, chapterMarkers: false, highlightMarkers: false,
+      cornerProgress: false, chapterMarkers: false, highlightMarkers: false, timeLeft: true, timeLeftScope: "book",
     };
     expect(parseReadingSettings(stored)).toEqual(stored);
   });
@@ -30,7 +31,7 @@ describe("parseReadingSettings", () => {
     expect(parseReadingSettings({
       theme: "neon", font: "Comic Sans", fontSize: "18", lineHeight: Number.NaN, textAlign: "center",
       hyphenation: "yes", pageLayout: "triple", flow: "auto", indent: "1em",
-      cornerProgress: 1, chapterMarkers: "on", highlightMarkers: null,
+      cornerProgress: 1, chapterMarkers: "on", highlightMarkers: null, timeLeft: "on", timeLeftScope: "page",
     })).toEqual(DEFAULT_READING_SETTINGS);
   });
 
@@ -49,7 +50,7 @@ describe("parseReadingSettings", () => {
     expect(DEFAULT_READING_SETTINGS).toEqual({
       theme: "light", font: "publisher", fontSize: 18, lineHeight: 1.5, margin: 6, paragraphSpacing: 0,
       indent: null, textAlign: "justify", hyphenation: true, pageLayout: "single", flow: "paginated",
-      cornerProgress: true, chapterMarkers: true, highlightMarkers: true,
+      cornerProgress: true, chapterMarkers: true, highlightMarkers: true, timeLeft: false, timeLeftScope: "chapter",
     });
   });
 });
@@ -91,7 +92,15 @@ describe("THEMES", () => {
       const t = THEMES[id];
       expect(vars, id).toEqual({
         bg: t.bg, text: t.text, panel: t.panel, border: t.border, muted: t.muted, accent: t.accent, "on-accent": t.onAccent,
+        chart: t.chart,
       });
+    }
+  });
+
+  it("chart bars stand out from the background (≥ 3:1, WCAG non-text contrast)", () => {
+    for (const id of THEME_IDS) {
+      const t = THEMES[id];
+      expect(contrastRatio(fromHex(t.chart), fromHex(t.bg)), id).toBeGreaterThanOrEqual(3);
     }
   });
 });

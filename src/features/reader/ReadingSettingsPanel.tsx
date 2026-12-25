@@ -13,6 +13,7 @@ import {
   type PageLayout,
   type ReadingFlow,
   type TextAlign,
+  type TimeLeftScope,
 } from "../settings/reading/readingSettings";
 import { THEME_IDS, THEMES, type ThemeId } from "../settings/reading/themes";
 import { isMacPlatform, keyCaps, READER_SHORTCUTS } from "./shortcutGuide";
@@ -33,6 +34,11 @@ const PAGE_LAYOUT_OPTIONS: ReadonlyArray<SegmentOption<PageLayout>> = [
 const FLOW_OPTIONS: ReadonlyArray<SegmentOption<ReadingFlow>> = [
   { value: "paginated", label: "Per halaman" },
   { value: "scrolled", label: "Gulir" },
+];
+
+const TIME_LEFT_OPTIONS: ReadonlyArray<SegmentOption<TimeLeftScope>> = [
+  { value: "chapter", label: "Di bab", title: "Sisa waktu sampai akhir bab" },
+  { value: "book", label: "Di buku", title: "Sisa waktu sampai akhir buku" },
 ];
 
 const ALIGN_OPTIONS: ReadonlyArray<SegmentOption<TextAlign>> = [
@@ -336,6 +342,24 @@ export function ReadingSettingsPanel({ fixedLayout, spreadSuppressed, onClose }:
               checked={settings.highlightMarkers}
               onChange={(highlightMarkers) => update({ highlightMarkers })}
             />
+          </Section>
+
+          <Section title="Sisa waktu baca">
+            <ToggleSwitch
+              label="Tampilkan di footer"
+              description="Perkiraan dari kecepatan bacamu; muncul setelah datanya cukup"
+              checked={settings.timeLeft}
+              onChange={(timeLeft) => update({ timeLeft })}
+            />
+            {settings.timeLeft && (
+              <SegmentedControl<TimeLeftScope>
+                label="Sisa waktu baca"
+                options={TIME_LEFT_OPTIONS}
+                value={settings.timeLeftScope}
+                onChange={(timeLeftScope) => update({ timeLeftScope })}
+                fullWidth
+              />
+            )}
           </Section>
 
           <Section title="Layar penuh">

@@ -17,6 +17,8 @@ export interface SessionSnapshot {
   startedAt: number;
   endedAt: number;
   activeMs: number;
+  /** Bytes of the book read by page turns in this session (readingProgress.charsRead). */
+  readChars: number;
 }
 
 export class ActiveTimeTracker {
@@ -26,16 +28,19 @@ export class ActiveTimeTracker {
   /** Up to where time has been counted. */
   private endedAt = 0;
   private activeMs = 0;
+  private readChars = 0;
   private focused = true;
 
   /**
-   * An interaction at `t`. Ignored while paused (the window is not focused). Returns the session
-   * that a long pause just ended, to be saved; the tracker then counts a new one.
+   * An interaction at `t`, with `chars` read by it (a page turn). Ignored while paused (the
+   * window is not focused). Returns the session that a long pause just ended, to be saved; the
+   * tracker then counts a new one (which the interaction's reading belongs to).
    */
-  activity(t: number): SessionSnapshot | null {
+  activity(t: number, chars = 0): SessionSnapshot | null {
     if (!this.focused) return null;
     if (this.startedAt === null) {
       this.begin(t);
+      this.readChars += chars;
       return null;
     }
     if (this.last !== null) {
@@ -49,6 +54,7 @@ export class ActiveTimeTracker {
       this.begin(t);
     }
     this.last = t;
+    this.readChars += chars;
     return finished;
   }
 
@@ -77,6 +83,7 @@ export class ActiveTimeTracker {
       startedAt: this.startedAt,
       endedAt: this.last !== null ? this.last + pending : this.endedAt,
       activeMs: this.activeMs + pending,
+      readChars: this.readChars,
     };
   }
 
@@ -87,17 +94,24 @@ export class ActiveTimeTracker {
     this.last = null;
     this.endedAt = 0;
     this.activeMs = 0;
+    this.readChars = 0;
     return s;
   }
 
   private current(): SessionSnapshot {
-    return { startedAt: this.startedAt ?? this.endedAt, endedAt: this.endedAt, activeMs: this.activeMs };
+    return {
+      startedAt: this.startedAt ?? this.endedAt,
+      endedAt: this.endedAt,
+      activeMs: this.activeMs,
+      readChars: this.readChars,
+    };
   }
 
   private begin(t: number) {
     this.startedAt = t;
     this.endedAt = t;
     this.activeMs = 0;
+    this.readChars = 0;
     this.last = t;
   }
 }
