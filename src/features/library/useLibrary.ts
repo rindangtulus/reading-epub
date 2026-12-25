@@ -12,6 +12,7 @@ import {
   readEpubBytes,
 } from "../../lib/openEpubFile";
 import {
+  countBookData,
   deleteBook,
   findBookByHash,
   listBooks,
@@ -21,6 +22,7 @@ import {
   type BookSummary,
   type SavedPosition,
 } from "./booksRepo";
+import { askRemoveBook } from "./detail/removeBook";
 import { errorMessage } from "./import/errors";
 import { importEpub, type ImportOutcome } from "./import/importEpub";
 import { findEpubFiles } from "./import/scanFolder";
@@ -54,7 +56,8 @@ export interface LibraryApi {
   /** Mirrors a reading position the Reader just saved, so the List shows it at once. */
   updatePosition(id: number, position: SavedPosition): void;
   /**
-   * "Hapus dari Library": asks first, then removes the row and its cover thumbnail. The EPUB
+   * "Hapus dari Library": asks first, naming what goes with the book (highlights, bookmarks,
+   * Vocab contexts, sessions, finishes), then removes the row and its cover thumbnail. The EPUB
    * file itself is never touched. Resolves to true when the book was removed.
    */
   removeBook(book: BookSummary): Promise<boolean>;
@@ -268,11 +271,11 @@ export function useLibrary(): LibraryApi {
   const removeBook = useCallback(
     async (book: BookSummary) => {
       setNotice(null);
-      const ok = await confirm(
-        `“${book.title}” akan dihapus dari Library beserta cover-nya.\n\n` +
-          `File EPUB aslinya tidak dihapus dan tetap ada di:\n${book.file_path}`,
-        { title: "Hapus dari Library?", kind: "warning", okLabel: "Hapus", cancelLabel: "Batal" },
-      );
+      const counts = await countBookData(book.id).catch((err: unknown) => {
+        console.error("Book data not counted", err);
+        return null;
+      });
+      const ok = await askRemoveBook({ book, counts });
       if (!ok) return false;
       try {
         await deleteBook(book.id);

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveReadingPosition, type BookSummary, type SavedPosition } from "../library/booksRepo";
 import { formatProgress } from "../library/listing";
-import { beforeAppClose } from "../../lib/closeGuard";
 import { IconArrowLeft, IconChevronLeft, IconChevronRight } from "../../lib/icons";
 import { fileExists, readEpubFile } from "../../lib/openEpubFile";
 import { formatAuthors, getBookTitle } from "../../lib/bookMeta";
@@ -29,7 +28,14 @@ import { useBookMarkers } from "./useBookMarkers";
 import { ProgressBar } from "./ProgressBar";
 import { HighlightList } from "../highlights/HighlightList";
 import { ExportStatus, useHighlightExport } from "../highlights/useHighlightExport";
-import { createPositionSaver, positionFromRelocate, type PositionSaver } from "./readingPosition";
+import {
+  claimUnsavedPosition,
+  openingPosition,
+  openPositionSaver,
+  positionFromRelocate,
+  type PositionSaver,
+  type ReadingPosition,
+} from "./readingPosition";
 import { charsLeft, charsRead, FOLIATE_LOC_CHARS, stepFinish, type FinishState } from "./readingProgress";
 import { formatEstimate, secondsLeft } from "../stats/stats";
 import { useBookReading } from "../stats/useBookReading";
@@ -377,7 +383,8 @@ export function ReaderPage({
     callbacks.current = { onOpened, onFileStatus, onPositionSaved };
   });
 
-  // Where to open, as it was when the Reader opened (later saves don't move the book).
+  // Where to open, as it was when the Reader opened (later saves don't move the book). When the
+  // last position of this book couldn't be saved, it opens there instead (see claimUnsaved).
   const startCfi = useRef(at ?? (fromStart ? null : record.last_cfi));
   // Opened at a context: "peeking" until the reader turns a page (nothing is saved till then).
   const [peeking, setPeeking] = useState(!!at);
@@ -399,7 +406,7 @@ export function ReaderPage({
   useEffect(() => {
     // finished_at marks the moment the end is reached, not every later visit to the last page.
     let atEndSaved = initiallyFinished.current;
-    const saver = createPositionSaver(async (position) => {
+    const book = openPositionSaver(bookId, async (position) => {
       const finishes = pendingFinishes.current.splice(0);
       const saved: SavedPosition = {
         cfi: position.cfi,
@@ -417,14 +424,17 @@ export function ReaderPage({
       atEndSaved = position.finished;
       callbacks.current.onPositionSaved(saved);
     });
-    saverRef.current = saver;
-    const unregister = beforeAppClose(saver.flush);
+    saverRef.current = book.saver;
     return () => {
-      unregister();
       saverRef.current = null;
-      void saver.flush();
+      // A position that can't be saved yet keeps being retried after the Reader closes.
+      void book.close();
     };
   }, [bookId]);
+
+  // A position the previous Reader of this book couldn't save (claimed once, also when the
+  // effect below runs twice): tried again first; still unsaved, the book opens there.
+  const claimed = useRef<Promise<ReadingPosition | null> | null>(null);
 
   // Read the file from its path, then hand it to foliate-js.
   useEffect(() => {
@@ -433,6 +443,13 @@ export function ReaderPage({
     setFileMissing(false);
     (async () => {
       try {
+        const unsaved = await (claimed.current ??= claimUnsavedPosition(bookId));
+        if (unsaved) {
+          const opening = openingPosition({ at, fromStart, saved: savedAtOpen.current, unsaved });
+          startCfi.current = opening.startCfi;
+          savedAtOpen.current = opening.readingAt;
+          if (opening.resave) saverRef.current?.push(opening.resave);
+        }
         const file = await readEpubFile(bookPath);
         if (cancelled) return;
         callbacks.current.onFileStatus(false);
@@ -455,7 +472,7 @@ export function ReaderPage({
     return () => {
       cancelled = true;
     };
-  }, [bookPath, openFile]);
+  }, [bookPath, openFile, bookId, at, fromStart]);
 
   // "Last read" moves when the book is read, not when it is only looked into at a context.
   useEffect(() => {

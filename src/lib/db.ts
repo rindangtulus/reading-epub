@@ -8,7 +8,10 @@ export async function getDbPath(): Promise<string> {
   return (await getAppPaths()).dbUrl.replace(/^sqlite:/, "");
 }
 
-/** Shared connection; pending migrations run the first time it is opened. */
+/**
+ * Shared connection. Migrations already ran in Rust at startup (src-tauri/src/database.rs), and
+ * the page only gets this far when the database is ready (main.tsx checks `get_db_status`).
+ */
 export function getDb(): Promise<Database> {
   dbPromise ??= getAppPaths()
     .then(({ dbUrl }) => Database.load(dbUrl))

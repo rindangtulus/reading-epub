@@ -1,3 +1,4 @@
+mod database;
 mod export;
 mod profile;
 #[cfg(feature = "test-hooks")]
@@ -12,10 +13,13 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{Emitter, Manager, State, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_sql::{Migration, MigrationKind};
 
+use database::DbStatus;
 use profile::Profile;
 
 /// File name of the SQLite database inside the app data directory.
 const DB_FILE_NAME: &str = "library.db";
+/// Folder (next to the database) for the backups made before migrations.
+const BACKUPS_DIR_NAME: &str = "backups";
 /// Upper bound for one cover thumbnail written by `save_cover`.
 const MAX_COVER_BYTES: usize = 5 * 1024 * 1024;
 /// Event asking the page to save unsaved state (reading position) before the app closes.
@@ -35,7 +39,7 @@ struct CloseGate {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AppPaths {
-    /// Connection string for `Database.load`, exactly as the migrations are registered.
+    /// Connection string for `Database.load` (the database `database::prepare` migrated).
     db_url: String,
     covers_dir: PathBuf,
     /// `None` for the user's normal data; e.g. `"test"` for automated tests.
@@ -110,6 +114,12 @@ fn migrations() -> Vec<Migration> {
 #[tauri::command]
 fn get_app_paths(paths: State<'_, AppPaths>) -> &AppPaths {
     paths.inner()
+}
+
+/// Whether the database is ready (the page asks before it opens it), or why not.
+#[tauri::command]
+fn get_db_status(status: State<'_, DbStatus>) -> &DbStatus {
+    status.inner()
 }
 
 #[derive(Debug, PartialEq)]
@@ -234,14 +244,24 @@ pub fn run() {
             let covers_dir = data_dir.join("covers");
             std::fs::create_dir_all(&covers_dir)?;
 
+            // Backup and migrations before anything opens the database (src/database.rs). When
+            // that fails the SQL plugin isn't registered at all: the page shows why and nothing
+            // can write to the database.
+            let db_path = data_dir.join(DB_FILE_NAME);
+            let status = tauri::async_runtime::block_on(database::prepare(
+                &db_path,
+                &data_dir.join(BACKUPS_DIR_NAME),
+                &migrations(),
+                database::now_secs(),
+            ));
+            if status.problem.is_none() {
+                app.handle().plugin(tauri_plugin_sql::Builder::default().build())?;
+            }
+            app.manage(status);
+
             // Absolute path: tauri-plugin-sql would otherwise resolve against the app *config*
             // dir, but CLAUDE.md keeps app data (DB, covers) in the app *data* dir.
-            let db_url = format!("sqlite:{}", data_dir.join(DB_FILE_NAME).display());
-            app.handle().plugin(
-                tauri_plugin_sql::Builder::default()
-                    .add_migrations(&db_url, migrations())
-                    .build(),
-            )?;
+            let db_url = format!("sqlite:{}", db_path.display());
 
             create_main_window(app, profile.as_ref())?;
             app.manage(AppPaths {
@@ -256,6 +276,7 @@ pub fn run() {
     #[cfg(not(feature = "test-hooks"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         get_app_paths,
+        get_db_status,
         save_cover,
         delete_cover,
         finish_close,
@@ -265,6 +286,7 @@ pub fn run() {
     #[cfg(feature = "test-hooks")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         get_app_paths,
+        get_db_status,
         save_cover,
         delete_cover,
         finish_close,

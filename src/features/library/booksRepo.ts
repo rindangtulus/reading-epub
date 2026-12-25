@@ -136,7 +136,54 @@ export async function saveReadingPosition(id: number, position: SavedPosition): 
   }
 }
 
-/** Removes the book's row. The EPUB file itself is never touched. */
+/**
+ * What goes with a book when it is removed from the Library (ON DELETE CASCADE): the
+ * confirmation lists it (CLAUDE.md "Detail Buku" > hapus).
+ */
+export interface BookDataCounts {
+  highlights: number;
+  /** Highlights with a note. */
+  notes: number;
+  bookmarks: number;
+  /** Vocab contexts from this book (the words themselves stay in Vocab). */
+  vocabContexts: number;
+  sessions: number;
+  /** Active reading time over those sessions. */
+  sessionSeconds: number;
+  /** Times the book was finished (book_finishes, Statistik). */
+  finishes: number;
+}
+
+export async function countBookData(bookId: number): Promise<BookDataCounts> {
+  const db = await getDb();
+  const rows = await db.select<Record<keyof BookDataCounts, number | null>[]>(
+    `SELECT
+       (SELECT COUNT(*) FROM highlights WHERE book_id = $1) AS highlights,
+       (SELECT COUNT(*) FROM highlights WHERE book_id = $1 AND TRIM(COALESCE(note, '')) <> '') AS notes,
+       (SELECT COUNT(*) FROM bookmarks WHERE book_id = $1) AS bookmarks,
+       (SELECT COUNT(*) FROM vocab_contexts WHERE book_id = $1) AS vocabContexts,
+       (SELECT COUNT(*) FROM reading_sessions WHERE book_id = $1) AS sessions,
+       (SELECT COALESCE(SUM(active_seconds), 0) FROM reading_sessions WHERE book_id = $1) AS sessionSeconds,
+       (SELECT COUNT(*) FROM book_finishes WHERE book_id = $1) AS finishes`,
+    [bookId],
+  );
+  const r = rows[0];
+  const n = (key: keyof BookDataCounts) => Number(r?.[key] ?? 0);
+  return {
+    highlights: n("highlights"),
+    notes: n("notes"),
+    bookmarks: n("bookmarks"),
+    vocabContexts: n("vocabContexts"),
+    sessions: n("sessions"),
+    sessionSeconds: n("sessionSeconds"),
+    finishes: n("finishes"),
+  };
+}
+
+/**
+ * Removes the book's row, and with it (ON DELETE CASCADE) its highlights, bookmarks, Vocab
+ * contexts, reading sessions, finishes and collection places. The EPUB file is never touched.
+ */
 export async function deleteBook(id: number): Promise<void> {
   const db = await getDb();
   await db.execute("DELETE FROM books WHERE id = $1", [id]);

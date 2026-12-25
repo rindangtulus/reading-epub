@@ -8,19 +8,45 @@ import {
   ReadingSettingsProvider,
 } from "./features/settings/reading/ReadingSettingsContext";
 import { installCloseGuard } from "./lib/closeGuard";
+import { DatabaseErrorScreen } from "./lib/DatabaseErrorScreen";
+import { getDbStatus, type DbStatus } from "./lib/dbStatus";
 import "./styles/global.css";
 
 installCloseGuard();
 installReaderFontFaces();
 
-// The theme is known before the first paint, so a dark-theme reader never sees a white flash.
-const readingSettings = await loadReadingSettings();
-applyUiTheme(readingSettings);
+const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <ReadingSettingsProvider initial={readingSettings}>
-      <App />
-    </ReadingSettingsProvider>
-  </React.StrictMode>,
+// Backup and migrations ran in Rust before the window opened. When the database can't be used,
+// only the error screen renders: nothing else opens the database (CLAUDE.md "Keamanan data").
+const dbStatus = await getDbStatus().catch(
+  (err: unknown): DbStatus => ({
+    problem: "openFailed",
+    detail: err instanceof Error ? err.message : String(err),
+    dbPath: "",
+    backupsDir: "",
+    backup: null,
+    backupMade: false,
+    dbVersion: null,
+    appVersion: 0,
+  }),
 );
+if (dbStatus.problem) {
+  root.render(
+    <React.StrictMode>
+      <DatabaseErrorScreen status={dbStatus} />
+    </React.StrictMode>,
+  );
+} else {
+  // The theme is known before the first paint, so a dark-theme reader never sees a white flash.
+  const readingSettings = await loadReadingSettings();
+  applyUiTheme(readingSettings);
+
+  root.render(
+    <React.StrictMode>
+      <ReadingSettingsProvider initial={readingSettings}>
+        <App />
+      </ReadingSettingsProvider>
+    </React.StrictMode>,
+  );
+}

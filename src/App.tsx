@@ -1,9 +1,11 @@
 import { useCallback, useState } from "react";
 import { AppNav, type AppPage } from "./AppNav";
 import type { BookSummary } from "./features/library/booksRepo";
+import { RemoveBookDialogHost } from "./features/library/detail/RemoveBookDialog";
 import { LibraryPage } from "./features/library/LibraryPage";
 import { useLibrary } from "./features/library/useLibrary";
 import { ReaderPage } from "./features/reader/ReaderPage";
+import { SaveProblemToast } from "./features/reader/SaveProblemToast";
 import type { SidebarTab } from "./features/reader/ReaderSidebar";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { StatsPage } from "./features/stats/StatsPage";
@@ -152,6 +154,10 @@ export default function App() {
           />
         </div>
       )}
+
+      {/* Outside the shell, so they work above the Reader and the Detail dialog alike. */}
+      <RemoveBookDialogHost />
+      <SaveProblemToast />
     </>
   );
 }

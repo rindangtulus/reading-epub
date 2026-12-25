@@ -68,7 +68,7 @@ export function ReadingSettingsProvider({ initial, children }: { initial: Readin
       createDebouncedWriter<ReadingSettings>(
         (s) => setSetting(READING_SETTINGS_KEY, s),
         READING_SETTINGS_SAVE_MS,
-        "Reading settings not saved",
+        { failureMessage: "Reading settings not saved" },
       ),
     [],
   );
