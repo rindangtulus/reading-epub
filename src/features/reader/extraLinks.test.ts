@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { findExtraLink } from "./extraLinks";
+import { findExtraLink, findLink } from "./extraLinks";
 
 const doc = new DOMParser().parseFromString(
   '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink"><body>' +
@@ -27,5 +27,16 @@ describe("findExtraLink", () => {
     expect(findExtraLink(el("plain"))).toBeNull();
     expect(findExtraLink(el("nohref"))).toBeNull();
     expect(findExtraLink(null)).toBeNull();
+  });
+});
+
+describe("findLink", () => {
+  it("finds every kind of link", () => {
+    expect(findLink(el("inA"))).toEqual({ element: el("html"), href: "http://a.test/" });
+    expect(findLink(el("in2"))?.href).toBe("bab2.xhtml");
+    expect(findLink(el("area"))?.href).toBe("http://b.test/");
+    expect(findLink(el("inX"))?.href).toBe("http://c.test/");
+    expect(findLink(el("plain"))).toBeNull();
+    expect(findLink(null)).toBeNull();
   });
 });

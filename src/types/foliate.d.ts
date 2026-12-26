@@ -226,6 +226,12 @@ declare module "foliate-js/overlayer.js" {
   }
 }
 
+declare module "foliate-js/epub.js" {
+  export class EPUB {
+    isExternal(uri: string): boolean;
+  }
+}
+
 declare module "foliate-js/epubcfi.js" {
   /** Matches a string of the form epubcfi(…). */
   export const isCFI: RegExp;

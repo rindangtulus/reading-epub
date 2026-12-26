@@ -16,7 +16,12 @@
  * - on* event handler attributes: removed.
  * - javascript: URLs in href, xlink:href, src, action, formaction, data, poster and background:
  *   the attribute is removed.
+ * - Links out of the book (http:, https:, "//host") in <a> and <area>, href and xlink:href: the
+ *   URL gets a scheme the browser can't connect to (see externalHref). Links inside the book
+ *   stay as they are.
  */
+
+import { hideWebHref } from "./externalHref";
 
 export const SECTION_TYPES = ["application/xhtml+xml", "text/html", "image/svg+xml"] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
@@ -41,6 +46,12 @@ function neutralize(el: Element): boolean {
     if (local.startsWith("on") || (URL_ATTRS.has(local) && isJavascriptUrl(attr.value))) {
       el.removeAttributeNode(attr);
       changed = true;
+    } else if (local === "href" && (name === "a" || name === "area")) {
+      const hidden = hideWebHref(attr.value);
+      if (hidden !== attr.value) {
+        attr.value = hidden;
+        changed = true;
+      }
     }
   }
 
@@ -79,6 +90,14 @@ function neutralize(el: Element): boolean {
 
 /** An HTML document as HTML (the way it will be parsed again), keeping doctype and comments. */
 function serializeHtml(doc: Document): string {
+  // The parser drops one newline right after these start tags and outerHTML doesn't put it back:
+  // text starting with a newline would lose a character (and shift the CFIs in it).
+  for (const el of doc.querySelectorAll("pre, listing, textarea")) {
+    const first = el.firstChild;
+    if (first?.nodeType === Node.TEXT_NODE && (first as Text).data.startsWith("\n")) {
+      (first as Text).data = `\n${(first as Text).data}`;
+    }
+  }
   let out = "";
   for (const node of doc.childNodes) {
     if (node.nodeType === Node.DOCUMENT_TYPE_NODE) {

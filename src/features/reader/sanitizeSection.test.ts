@@ -2,6 +2,7 @@
 // @vitest-environment-options {"settings":{"handleDisabledFileLoadingAsSuccess":true}}
 import { describe, expect, it } from "vitest";
 import { fromRange, parse, toRange } from "foliate-js/epubcfi.js";
+import { originalHref } from "./externalHref";
 import { neutralizeDocument, sanitizeSection } from "./sanitizeSection";
 
 const XHTML = "application/xhtml+xml";
@@ -123,7 +124,7 @@ describe("neutralizeDocument", () => {
     const el = (id: string) => doc.getElementById(id)!;
     expect([...el("a").attributes].map((a) => a.name)).toEqual(["id", "class"]);
     expect(el("b").hasAttribute("href")).toBe(false);
-    expect(el("c").getAttribute("href")).toBe("http://a.test/");
+    expect(el("c").getAttribute("href")).toBe("readingepubexternal:http://a.test/");
     expect(el("d").getAttribute("href")).toBe("bab2.xhtml#x");
     expect(el("e").hasAttribute("src")).toBe(false);
     expect(el("e").getAttribute("alt")).toBe("javascript: bukan URL");
@@ -131,6 +132,34 @@ describe("neutralizeDocument", () => {
     expect(el("g").hasAttribute("formaction")).toBe(false);
     expect(el("h").getAttributeNS("http://www.w3.org/1999/xlink", "href")).toBeNull();
     expect(el("h").hasAttribute("onbegin")).toBe(false);
+  });
+
+  it("prefixes links out of the book in <a>, <area> and SVG links, and nothing else", () => {
+    const xlink = "http://www.w3.org/1999/xlink";
+    const body =
+      '<a id="http" href="http://a.test/x?q=1&amp;r=2#s">1</a><a id="https" href=" HTTPS://a.test/">2</a>' +
+      '<a id="rel" href="//a.test/x">3</a><map name="m"><area id="area" href="https://a.test/"/><area id="areaIn" href="bab2.xhtml#t"/></map>' +
+      '<svg xmlns="http://www.w3.org/2000/svg"><a id="svg" href="http://a.test/"/><a id="both" href="http://a.test/1" xlink:href="//a.test/2"/>' +
+      '<a id="svgIn" xlink:href="bab2.xhtml"/><image id="image" xlink:href="http://a.test/i.png"/></svg>' +
+      '<a id="chapter" href="../Text/bab2.xhtml">4</a><a id="note" href="notes.xhtml#fn1">5</a><a id="anchor" href="#fn1">6</a>' +
+      '<a id="root" href="/OEBPS/c.xhtml">7</a><a id="name" href="http.xhtml">8</a><a id="mail" href="mailto:a@a.test">9</a><a id="blob" href="blob:http://localhost/x">10</a>';
+    const before = parseX(xhtml("", body));
+    const doc = parseX(xhtml("", body));
+    expect(neutralizeDocument(doc)).toBe(true);
+    const hrefs = (d: Document, id: string) => {
+      const el = d.getElementById(id)!;
+      return [el.getAttribute("href"), el.getAttributeNS(xlink, "href")];
+    };
+    for (const id of ["http", "https", "rel", "area", "svg", "both"]) {
+      const old = hrefs(before, id);
+      expect(hrefs(doc, id)).toEqual(old.map((h) => (h === null ? null : `readingepubexternal:${h}`)));
+      expect(hrefs(doc, id).map((h) => (h === null ? null : originalHref(h)))).toEqual(old);
+    }
+    for (const id of ["areaIn", "svgIn", "image", "chapter", "note", "anchor", "root", "name", "mail", "blob"]) {
+      expect(hrefs(doc, id)).toEqual(hrefs(before, id));
+    }
+    expect(nodeList(doc)).toEqual(nodeList(before));
+    expect(neutralizeDocument(doc)).toBe(false); // once is enough
   });
 
   it("leaves every node, text and whitespace where it was (CFIs keep working)", () => {
@@ -195,6 +224,13 @@ describe("sanitizeSection", () => {
     expect(out).not.toMatch(/refresh|alert/);
     const parseH = (m: string) => new DOMParser().parseFromString(m, "text/html");
     expect(nodeList(parseH(out))).toEqual(nodeList(parseH(html)));
+  });
+
+  it("writes the newline the HTML parser drops at the start of <pre>", () => {
+    const html = `<!DOCTYPE html><html><head></head><body><pre>\n\nsatu</pre><a href="http://a.test/">x</a></body></html>`;
+    const text = new DOMParser().parseFromString(html, "text/html").querySelector("pre")!.textContent;
+    expect(text.startsWith("\n")).toBe(true);
+    expect(sanitizeSection(html, "text/html")).toContain(`<pre>\n${text}</pre>`);
   });
 
   it("throws on a section that is not well-formed XML", () => {

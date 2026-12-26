@@ -9,7 +9,8 @@ import {
 } from "foliate-js/view.js";
 import { epubProblemMessage, openEpubBook } from "../../lib/epubBook";
 import type { PaginatorLayout } from "../settings/reading/paginatorLayout";
-import { findExtraLink } from "./extraLinks";
+import { originalHref } from "./externalHref";
+import { findExtraLink, findLink, type PageLink } from "./extraLinks";
 import { guardBookSections, sectionFailed } from "./guardSections";
 
 export type ReaderStatus = "idle" | "loading" | "ready" | "error";
@@ -64,8 +65,9 @@ export interface FoliateViewApi {
   setCursorHidden(hidden: boolean): void;
   /**
    * The current view's "load", "relocate", "create-overlay", "draw-annotation",
-   * "show-annotation" and "external-link" events, passed on as they come (same `detail`, synchronously). Stays the
-   * same object while views come and go, so features can listen once.
+   * "show-annotation" and "external-link" events, passed on as they come (same `detail`,
+   * synchronously; "external-link" has the book's own URL in `href_`). Stays the same object
+   * while views come and go, so features can listen once.
    */
   events: EventTarget;
   /** The current <foliate-view>, for annotations; null while none is open. */
@@ -172,22 +174,40 @@ function atScrolledBookEdge(view: View, dir: 1 | -1): boolean {
  * Clicks on links foliate-js doesn't handle (image map areas, SVG xlink:href links, see
  * findExtraLink): a link out of the book is blocked and announced like foliate-js's own
  * ("external-link" on `events`); a link inside the book is followed.
+ *
+ * Middle and right clicks on any link out of the book are announced too: the browser would open or
+ * offer to copy the prefixed URL (externalHref) instead of the book's own.
  */
 function handleExtraLinks(doc: Document, index: number, view: View, events: EventTarget) {
+  const resolve = (href: string) => view.book?.sections[index]?.resolveHref?.(href) ?? href;
+  const announce = (link: PageLink) =>
+    events.dispatchEvent(
+      new CustomEvent("external-link", { detail: { a: link.element, href_: originalHref(link.href) } }),
+    );
   doc.addEventListener("click", (e) => {
     const link = findExtraLink(e.target);
     if (!link) return;
     e.preventDefault();
     const book = view.book;
-    const href = book?.sections[index]?.resolveHref?.(link.href) ?? link.href;
+    const href = resolve(link.href);
     // foliate-js rewrote internal xlink:href links to blob URLs; there is no chapter to go to.
     if (/^blob:/i.test(href)) return;
     if (book?.isExternal?.(href)) {
-      events.dispatchEvent(new CustomEvent("external-link", { detail: { a: link.element, href_: link.href } }));
+      announce(link);
     } else {
       view.goTo(href).catch(console.error);
     }
   });
+  const announceOutside = (e: MouseEvent) => {
+    const link = findLink(e.target);
+    if (!link || !view.book?.isExternal?.(resolve(link.href))) return;
+    e.preventDefault();
+    announce(link);
+  };
+  doc.addEventListener("auxclick", (e) => {
+    if (e.button === 1) announceOutside(e);
+  });
+  doc.addEventListener("contextmenu", announceOutside);
 }
 
 /** The book's language from its metadata (first one), for hyphenation. */
@@ -283,7 +303,11 @@ export function useFoliateView(): FoliateViewApi {
       view.className = "block h-full w-full";
       for (const type of PASSED_ON) {
         view.addEventListener(type, (e) => {
-          if (viewRef.current === view) events.dispatchEvent(new CustomEvent(type, { detail: (e as CustomEvent).detail }));
+          if (viewRef.current !== view) return;
+          let { detail } = e as CustomEvent;
+          // The page has the prefixed URL (externalHref); everyone else gets the book's own.
+          if (type === "external-link") detail = { ...detail, href_: originalHref(detail.href_) };
+          events.dispatchEvent(new CustomEvent(type, { detail }));
         });
       }
       view.addEventListener("relocate", (e) => {
