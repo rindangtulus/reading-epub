@@ -13,7 +13,8 @@
  * Palet tema (CLAUDE.md "Palet tema"), dipakai UI aplikasi. Halaman buku memakai nilai yang sama
  * dari src/features/settings/reading/themes.ts (unit test menjaga keduanya tetap sama, dan
  * themeContrast.test.ts memeriksa kontras tiap pasangan warna).
- * Tema aktif dipilih lewat atribut data-theme di <html>, yang mengikuti tema baca. Tema baru:
+ * Tema aktif dipilih lewat atribut data-theme: di <html> untuk halaman app (Pengaturan > Tampilan),
+ * dan di elemen Reader untuk tema baca. Tema baru:
  * tambah satu blok [data-theme="..."] berisi variabel --theme-* (dan satu entri di themes.ts).
  */
 :root,
@@ -121,11 +122,17 @@ body,
   margin: 0;
 }
 
-body {
-  background: var(--theme-bg);
+/* On every themed element, not only body: the Reader's theme can differ from the app's, and
+ * inherited colors would keep the outer theme's values. */
+:root,
+[data-theme] {
   color: var(--theme-text);
   /* Checkboxes and sliders: the accent, not the system blue. */
   accent-color: var(--theme-accent);
+}
+
+body {
+  background: var(--theme-bg);
   font-family: var(--font-sans);
   font-size: var(--text-body);
   line-height: var(--text-body--line-height);

@@ -15,7 +15,6 @@
       {
         "label": "main",
         "create": false,
-        "title": "EPUB Reader",
         "width": 1200,
         "height": 800,
         "minWidth": 480,

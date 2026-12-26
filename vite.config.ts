@@ -58,6 +58,12 @@ function foliateWithoutPdf(): Plugin {
   };
 }
 
+/** index.html's title: the app name, from its only source (src/app-name.txt). */
+function appNameInHtml(): Plugin {
+  const name = readFileSync(fileURLToPath(new URL("./src/app-name.txt", import.meta.url)), "utf8").trim();
+  return { name: "app-name-in-html", transformIndexHtml: (html) => html.replaceAll("%APP_NAME%", name) };
+}
+
 /**
  * The test hooks (VITE_TEST_HOOKS=1, see src/lib/testHooks.ts) must never ship. The Tauri CLI
  * runs this build with TAURI_ENV_PLATFORM set, and with TAURI_ENV_DEBUG=true only for `tauri dev`
@@ -75,7 +81,7 @@ function refuseTestHooksInRelease(mode: string): void {
 
 // https://vite.dev/config/
 const config: UserConfig = {
-  plugins: [foliateWithoutPdf(), react(), tailwindcss()],
+  plugins: [foliateWithoutPdf(), appNameInHtml(), react(), tailwindcss()],
 
   resolve: {
     // Vendored foliate-js, imported as "foliate-js/view.js" (types in src/types/foliate.d.ts).

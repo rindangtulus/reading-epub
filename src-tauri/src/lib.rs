@@ -1,3 +1,4 @@
+mod app_name;
 mod database;
 mod export;
 mod profile;
@@ -18,6 +19,7 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{Emitter, Manager, State, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_sql::{Migration, MigrationKind};
 
+use app_name::app_title;
 use database::DbStatus;
 use profile::Profile;
 
@@ -236,7 +238,7 @@ fn show_startup_error(_title: &str, _text: &str) {}
 pub fn run() {
     let profile = profile::from_env().unwrap_or_else(|err| {
         eprintln!("{}", err.message());
-        show_startup_error("Profil data tidak valid", &err.dialog_text());
+        show_startup_error(&format!("{}: profil data tidak valid", app_name::APP_NAME), &err.dialog_text());
         std::process::exit(2);
     });
     let profile_subdir = profile.as_ref().map(Profile::subdir);
@@ -323,7 +325,7 @@ pub fn run() {
 
 /// The main window comes from tauri.conf.json (`create: false`) and is built here, so a
 /// non-default profile gets its own WebView data folder (and can run next to the user's
-/// instance) plus a "[profile]" suffix in the title.
+/// instance). The title is the app name, with a "[profile]" suffix.
 fn create_main_window(app: &tauri::App, profile: Option<&Profile>) -> tauri::Result<()> {
     let config = app
         .config()
@@ -333,12 +335,11 @@ fn create_main_window(app: &tauri::App, profile: Option<&Profile>) -> tauri::Res
         .find(|w| w.label == "main")
         .cloned()
         .expect("tauri.conf.json defines the main window");
-    let mut builder = WebviewWindowBuilder::from_config(app.handle(), &config)?;
+    let mut builder =
+        WebviewWindowBuilder::from_config(app.handle(), &config)?.title(app_title(profile.map(Profile::name)));
     if let Some(profile) = profile {
         let webview_dir = app.path().app_local_data_dir()?.join(profile.subdir()).join("webview");
-        builder = builder
-            .title(format!("{} [{}]", config.title, profile.name()))
-            .data_directory(webview_dir);
+        builder = builder.data_directory(webview_dir);
     }
     builder.build()?;
     Ok(())

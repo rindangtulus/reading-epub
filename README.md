@@ -1,4 +1,4 @@
-# EPUB Reader
+# Purposetakaan
 
 Aplikasi desktop untuk membaca koleksi EPUB pribadi. **Offline-first**: semua fitur jalan tanpa
 internet. Satu-satunya pengecualian adalah mencari arti kata di Vocab, dan itu hanya terjadi saat

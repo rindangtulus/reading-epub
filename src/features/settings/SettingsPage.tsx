@@ -6,6 +6,7 @@ import { SPINE_STYLE_OPTIONS, useSpineStyle } from "../library/librarySettings";
 import { ExportStatus } from "../highlights/useHighlightExport";
 import { useExportAction } from "../vocab/useExportAction";
 import { exportVocabCsv, loadVocabEntries } from "../vocab/vocabEntries";
+import { APP_THEME_OPTIONS, useAppTheme } from "./appTheme";
 import {
   MEANING_LANGUAGE_OPTIONS,
   useAutoFetchSetting,
@@ -30,6 +31,7 @@ const Soon = () => <p className="text-caption text-muted">Segera hadir.</p>;
  * the `settings` table and applied at once. Sections whose controls are not built yet say so.
  */
 export function SettingsPage() {
+  const [appTheme, setAppTheme] = useAppTheme();
   const [underline, setUnderline] = useVocabUnderline();
   const [meaningOnSelect, setMeaningOnSelect] = useMeaningOnSelect();
   const [languages, setLanguages] = useMeaningLanguages();
@@ -42,7 +44,15 @@ export function SettingsPage() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
           <Section title="Tampilan">
-            <Soon />
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <span className="flex min-w-60 flex-1 flex-col">
+                <span className="text-body">Tema aplikasi</span>
+                <span className="text-caption text-muted">
+                  Untuk Library, Vocab, Statistik, dan Pengaturan. Reader selalu memakai tema baca dari panel “Aa”.
+                </span>
+              </span>
+              <SegmentedControl label="Tema aplikasi" options={APP_THEME_OPTIONS} value={appTheme} onChange={setAppTheme} />
+            </div>
           </Section>
           <Section title="Library">
             <div className="flex items-center justify-between gap-4">

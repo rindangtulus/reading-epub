@@ -7,6 +7,7 @@ import { useLibrary } from "./features/library/useLibrary";
 import { ReaderPage } from "./features/reader/ReaderPage";
 import { SaveProblemToast } from "./features/reader/SaveProblemToast";
 import type { SidebarTab } from "./features/reader/ReaderSidebar";
+import { useReadingSettings } from "./features/settings/reading/ReadingSettingsContext";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { StatsPage } from "./features/stats/StatsPage";
 import { useAutoFetch } from "./features/vocab/dictionary/useAutoFetch";
@@ -29,6 +30,7 @@ export default function App() {
     from: AppPage;
   } | null>(null);
   const readerBook = reading?.book ?? null;
+  const readingTheme = useReadingSettings().settings.theme;
   /** Back from the Reader to the Library: that book gets the keyboard focus there. */
   const [libraryFocus, setLibraryFocus] = useState<{ bookId: number; nonce: number } | null>(null);
   const clearLibraryFocus = useCallback(() => setLibraryFocus(null), []);
@@ -132,7 +134,14 @@ export default function App() {
       </div>
 
       {readerBook && (
-        <div className="fixed inset-0 z-10 bg-app" role="dialog" aria-modal="true" aria-label="Reader">
+        <div
+          // The Reader's bars and panels match the book's page, whatever the app theme is.
+          data-theme={readingTheme}
+          className="fixed inset-0 z-10 bg-app"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reader"
+        >
           <ReaderPage
             key={`${readerBook.id}:${readerBook.file_path}`}
             record={readerBook}
@@ -161,8 +170,10 @@ export default function App() {
       )}
 
       {/* Outside the shell, so they work above the Reader and the Detail dialog alike. */}
-      <RemoveBookDialogHost />
-      <SaveProblemToast />
+      <div className="contents" data-theme={readerOpen ? readingTheme : undefined}>
+        <RemoveBookDialogHost />
+        <SaveProblemToast />
+      </div>
     </>
   );
 }

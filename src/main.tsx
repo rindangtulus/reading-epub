@@ -7,6 +7,7 @@ import {
   loadReadingSettings,
   ReadingSettingsProvider,
 } from "./features/settings/reading/ReadingSettingsContext";
+import { loadAppTheme } from "./features/settings/appTheme";
 import { installCloseGuard } from "./lib/closeGuard";
 import { DatabaseErrorScreen } from "./lib/DatabaseErrorScreen";
 import { getDbStatus, type DbStatus } from "./lib/dbStatus";
@@ -39,8 +40,8 @@ if (dbStatus.problem) {
   );
 } else {
   // The theme is known before the first paint, so a dark-theme reader never sees a white flash.
-  const readingSettings = await loadReadingSettings();
-  applyUiTheme(readingSettings);
+  const [readingSettings, appTheme] = await Promise.all([loadReadingSettings(), loadAppTheme()]);
+  applyUiTheme(appTheme, readingSettings);
 
   root.render(
     <React.StrictMode>

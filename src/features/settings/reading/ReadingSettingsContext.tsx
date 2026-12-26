@@ -12,6 +12,7 @@ import {
 import { beforeAppClose } from "../../../lib/closeGuard";
 import { createDebouncedWriter } from "../../../lib/debouncedWriter";
 import { getSetting, setSetting } from "../../../lib/settings";
+import { resolveAppTheme, useAppTheme, type AppTheme } from "../appTheme";
 import { fontFaceCSS } from "./buildReaderCSS";
 import { READER_FONTS } from "./readerFonts";
 import {
@@ -34,9 +35,12 @@ export async function loadReadingSettings(): Promise<ReadingSettings> {
   }
 }
 
-/** The app UI follows the reading theme (CSS variables per [data-theme], see global.css). */
-export function applyUiTheme(settings: ReadingSettings): void {
-  document.documentElement.dataset.theme = settings.theme;
+/**
+ * The theme of the app's pages (CSS variables per [data-theme], see global.css). The Reader sets
+ * the reading theme on its own element (App.tsx), so its toolbar and panels match the book.
+ */
+export function applyUiTheme(appTheme: AppTheme, settings: ReadingSettings): void {
+  document.documentElement.dataset.theme = resolveAppTheme(appTheme, settings.theme);
 }
 
 /**
@@ -62,6 +66,7 @@ const Context = createContext<ReadingSettingsApi | null>(null);
 export function ReadingSettingsProvider({ initial, children }: { initial: ReadingSettings; children: ReactNode }) {
   const [settings, setSettings] = useState(initial);
   const current = useRef(initial);
+  const [appTheme] = useAppTheme();
 
   const writer = useMemo(
     () =>
@@ -74,7 +79,7 @@ export function ReadingSettingsProvider({ initial, children }: { initial: Readin
   );
   useEffect(() => beforeAppClose(writer.flush), [writer]);
 
-  useLayoutEffect(() => applyUiTheme(settings), [settings]);
+  useLayoutEffect(() => applyUiTheme(appTheme, settings), [appTheme, settings]);
 
   const update = useCallback(
     (patch: Partial<ReadingSettings>) => {
