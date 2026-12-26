@@ -1,10 +1,12 @@
+import { beforeAppClose, trackWrite } from "../../lib/closeGuard";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
 /**
  * Saves `value` `delay` ms after its last change, and at once on `flush` and when the component
- * goes away (nothing typed is lost by closing). Saves run one after another, newest value last.
+ * goes away or the app closes (nothing typed is lost by closing). Saves run one after another,
+ * newest value last.
  */
 export function useDebouncedSave<T>(value: T, save: (value: T) => Promise<void>, delay: number) {
   const [status, setStatus] = useState<SaveStatus>("idle");
@@ -51,9 +53,11 @@ export function useDebouncedSave<T>(value: T, save: (value: T) => Promise<void>,
 
   useEffect(() => {
     mounted.current = true;
+    const unregister = beforeAppClose(flush, () => !Object.is(latest.current, saved.current));
     return () => {
       mounted.current = false;
-      void flush();
+      unregister();
+      void trackWrite(flush());
     };
   }, [flush]);
 

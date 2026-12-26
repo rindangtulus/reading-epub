@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 /** Why the app can't use its database (src-tauri/src/database.rs `DbProblem`). */
-export type DbProblem = "openFailed" | "newerVersion" | "backupFailed" | "migrationFailed";
+export type DbProblem = "openFailed" | "newerVersion" | "backupFailed" | "migrationFailed" | "restoreIncomplete";
 
 /** The database as the app found it at startup (Rust `get_db_status`). */
 export interface DbStatus {
@@ -64,13 +64,21 @@ export function dbProblemText(status: DbStatus): DbProblemText {
           "Perubahan itu sudah dibatalkan, jadi database tetap seperti sebelumnya.",
         hint: "Tutup app lalu buka lagi. Bila tetap gagal, pakai versi app sebelumnya: datamu aman.",
       };
+    case "restoreIncomplete":
+      return {
+        title: "Pemulihan belum selesai dikembalikan",
+        body:
+          "Pemulihan dari cadangan berhenti di tengah jalan, dan data lama belum bisa dikembalikan ke tempatnya, " +
+          "biasanya karena filenya masih dipakai program lain. Data lamamu aman, dan app tidak membuka database dulu.",
+        hint: "Tutup semua jendela app ini, tunggu sebentar, lalu buka lagi: app mencoba mengembalikannya sendiri.",
+      };
     default:
       return {
         title: "Database tidak bisa dibuka",
         body:
           "File database app tidak bisa dibaca. Mungkin file itu rusak, atau sedang dipakai program lain. " +
           "App tidak mengubah apa pun pada file itu.",
-        hint: "Tutup app lalu buka lagi. Bila tetap gagal, cadangan di folder cadangan bisa dipakai untuk memulihkan data.",
+        hint: "Tutup app lalu buka lagi. Bila tetap gagal, pakai “Pulihkan dari cadangan…” di bawah.",
       };
   }
 }

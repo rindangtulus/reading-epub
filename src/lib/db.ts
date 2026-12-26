@@ -21,3 +21,8 @@ export function getDb(): Promise<Database> {
     });
   return dbPromise;
 }
+
+/** Closes the connection, if there is one: the app is about to restart for a restore. */
+export async function closeDb(): Promise<void> {
+  await (await dbPromise)?.close();
+}

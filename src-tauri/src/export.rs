@@ -107,6 +107,11 @@ pub(crate) fn check_export_target(path: &Path, kind: ExportKind) -> Result<(), S
     if !has_extension(path, kind) {
         return Err(kind.wrong_extension().into());
     }
+    check_existing(path)
+}
+
+/// What is at `path` already may be replaced: an ordinary file that is not an EPUB.
+fn check_existing(path: &Path) -> Result<(), String> {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() => {
             Err("File itu adalah pintasan (link); pilih nama file lain.".into())
@@ -115,6 +120,14 @@ pub(crate) fn check_export_target(path: &Path, kind: ExportKind) -> Result<(), S
         Ok(_) if looks_like_epub(path) => Err("File EPUB tidak boleh ditimpa.".into()),
         _ => Ok(()),
     }
+}
+
+/// Like [`check_export_target`], for a backup: a .zip file.
+pub(crate) fn check_backup_target(path: &Path) -> Result<(), String> {
+    if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
+        return Err("Nama file cadangan harus berakhiran .zip.".into());
+    }
+    check_existing(path)
 }
 
 /// Writes an export to `path` after checking it (see `check_export_target`).

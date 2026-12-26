@@ -15,7 +15,7 @@ const status = (problem: DbProblem | null, extra: Partial<DbStatus> = {}): DbSta
 
 describe("dbProblemText", () => {
   it("has a title, what happened, and what to do for every problem", () => {
-    for (const p of ["openFailed", "newerVersion", "backupFailed", "migrationFailed"] as const) {
+    for (const p of ["openFailed", "newerVersion", "backupFailed", "migrationFailed", "restoreIncomplete"] as const) {
       const t = dbProblemText(status(p));
       expect(t.title.length).toBeGreaterThan(0);
       expect(t.body.length).toBeGreaterThan(0);

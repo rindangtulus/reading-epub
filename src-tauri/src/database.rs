@@ -23,6 +23,8 @@ pub const BACKUPS_KEPT: usize = 3;
 
 const BACKUP_PREFIX: &str = "library-";
 const BACKUP_SUFFIX: &str = ".db";
+/// Added to a backup's name while it is being written.
+const PARTIAL_SUFFIX: &str = ".tmp";
 
 /// Why the app can't use its database. The page shows a blocking screen for each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -36,6 +38,9 @@ pub enum DbProblem {
     BackupFailed,
     /// A migration failed (and was rolled back).
     MigrationFailed,
+    /// A restore stopped halfway and the old files can't be put back yet (src/restore.rs). The
+    /// database isn't opened: the next start tries again.
+    RestoreIncomplete,
 }
 
 /// The outcome of [`prepare`], for `get_db_status`.
@@ -60,14 +65,14 @@ pub struct DbStatus {
 
 /// What a database needs, from its applied migration versions and the ones this app knows.
 #[derive(Debug, PartialEq, Eq)]
-enum Plan {
+pub(crate) enum Plan {
     UpToDate,
     Pending,
     /// Has versions this app doesn't know (a newer app migrated it).
     Newer,
 }
 
-fn plan(applied: &[i64], known: &[i64]) -> Plan {
+pub(crate) fn plan(applied: &[i64], known: &[i64]) -> Plan {
     if applied.iter().any(|v| !known.contains(v)) {
         Plan::Newer
     } else if known.iter().any(|v| !applied.contains(v)) {
@@ -78,7 +83,7 @@ fn plan(applied: &[i64], known: &[i64]) -> Plan {
 }
 
 /// The migrator tauri-plugin-sql would build from the same list (see its `MigrationList`).
-fn migrator(migrations: &[Migration]) -> Migrator {
+pub(crate) fn migrator(migrations: &[Migration]) -> Migrator {
     Migrator::with_migrations(
         migrations
             .iter()
@@ -118,15 +123,43 @@ fn utc_parts(secs: u64) -> (i64, u32, u32, u32, u32, u32) {
     (year, month, day, (rem / 3_600) as u32, (rem % 3_600 / 60) as u32, (rem % 60) as u32)
 }
 
+/// `YYYYMMDD-HHMMSS` (UTC), the time stamp in backup names.
+pub(crate) fn time_stamp(secs: u64) -> String {
+    let (y, mo, d, h, mi, s) = utc_parts(secs);
+    format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}")
+}
+
+/// `YYYY-MM-DDTHH:MM:SSZ`.
+pub(crate) fn iso_time(secs: u64) -> String {
+    let (y, mo, d, h, mi, s) = utc_parts(secs);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
+}
+
+/// The Unix time of a [`time_stamp`]; `None` when it isn't a real one.
+pub(crate) fn stamp_secs(stamp: &str) -> Option<u64> {
+    if stamp.len() != 15 || !stamp.is_ascii() || stamp.as_bytes()[8] != b'-' {
+        return None;
+    }
+    let n = |r: std::ops::Range<usize>| stamp[r].parse::<i64>().ok();
+    let (year, month, day) = (n(0..4)?, n(4..6)?, n(6..8)?);
+    // Howard Hinnant's days_from_civil.
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    let secs = u64::try_from(days * 86_400 + n(9..11)? * 3_600 + n(11..13)? * 60 + n(13..15)?).ok()?;
+    (time_stamp(secs) == stamp).then_some(secs)
+}
+
 /// `library-YYYYMMDD-HHMMSS-v<version>.db` (UTC), with `-<seq>` when that name is taken.
 fn backup_file_name(secs: u64, version: i64, seq: u32) -> String {
-    let (y, mo, d, h, mi, s) = utc_parts(secs);
     let seq = if seq > 1 { format!("-{seq}") } else { String::new() };
-    format!("{BACKUP_PREFIX}{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}-v{version}{seq}{BACKUP_SUFFIX}")
+    format!("{BACKUP_PREFIX}{}-v{version}{seq}{BACKUP_SUFFIX}", time_stamp(secs))
 }
 
 /// Sort key of a backup file name (time stamp, then seq); `None` for any other file.
-fn backup_key(name: &str) -> Option<(String, u32)> {
+pub(crate) fn backup_key(name: &str) -> Option<(String, u32)> {
     let rest = name.strip_prefix(BACKUP_PREFIX)?.strip_suffix(BACKUP_SUFFIX)?;
     let mut parts = rest.split('-');
     let (date, time, version) = (parts.next()?, parts.next()?, parts.next()?);
@@ -147,7 +180,7 @@ fn backups_newest_first(names: impl IntoIterator<Item = String>) -> Vec<String> 
     found.into_iter().map(|(_, n)| n).collect()
 }
 
-fn list_backups(dir: &Path) -> Vec<String> {
+pub(crate) fn list_backups(dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -159,12 +192,20 @@ fn list_backups(dir: &Path) -> Vec<String> {
     )
 }
 
-fn newest_backup(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn newest_backup(dir: &Path) -> Option<PathBuf> {
     list_backups(dir).into_iter().next().map(|n| dir.join(n))
 }
 
-/// Removes all but the newest [`BACKUPS_KEPT`] backups (only files named like a backup).
-fn prune_backups(dir: &Path) {
+/// Removes all but the newest [`BACKUPS_KEPT`] backups (only files named like a backup), and
+/// what an interrupted backup left behind.
+pub(crate) fn prune_backups(dir: &Path) {
+    let unfinished = std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| {
+        let name = e.file_name();
+        name.to_str().and_then(|n| n.strip_suffix(PARTIAL_SUFFIX)).is_some_and(|n| backup_key(n).is_some())
+    });
+    for entry in unfinished {
+        let _ = std::fs::remove_file(entry.path());
+    }
     for name in list_backups(dir).into_iter().skip(BACKUPS_KEPT) {
         if let Err(e) = std::fs::remove_file(dir.join(&name)) {
             eprintln!("Old backup {name} not removed: {e}");
@@ -173,19 +214,41 @@ fn prune_backups(dir: &Path) {
 }
 
 /// Copies the database (including what is still in its WAL file) into a new backup file.
-async fn make_backup(conn: &mut SqliteConnection, dir: &Path, secs: u64, version: i64) -> Result<PathBuf, String> {
+pub(crate) async fn make_backup(
+    conn: &mut SqliteConnection,
+    dir: &Path,
+    secs: u64,
+    version: i64,
+) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("backup folder {}: {e}", dir.display()))?;
     let target = (1..100)
         .map(|seq| dir.join(backup_file_name(secs, version, seq)))
         .find(|p| !p.exists())
         .ok_or("no free backup file name")?;
+    // Written under another name first: an app closed halfway never leaves a file that looks like
+    // a finished backup.
+    let mut partial = target.clone().into_os_string();
+    partial.push(PARTIAL_SUFFIX);
+    let partial = PathBuf::from(partial);
+    let _ = std::fs::remove_file(&partial);
+    snapshot(conn, &partial).await?;
+    std::fs::rename(&partial, &target).map_err(|e| {
+        let _ = std::fs::remove_file(&partial);
+        e.to_string()
+    })?;
+    Ok(target)
+}
+
+/// Copies the database, with what is still in its WAL file, into the new file `target`.
+pub(crate) async fn snapshot(conn: &mut SqliteConnection, target: &Path) -> Result<(), String> {
     let target_str = target.to_str().ok_or("backup path is not valid UTF-8")?.to_owned();
     let result = sqlx::query("VACUUM INTO ?1").bind(target_str).execute(&mut *conn).await;
-    let size = std::fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
+    let size = std::fs::metadata(target).map(|m| m.len()).unwrap_or(0);
     match result {
-        Ok(_) if size > 0 => Ok(target),
+        // On the disk before anything relies on it.
+        Ok(_) if size > 0 => sync_file(target),
         outcome => {
-            let _ = std::fs::remove_file(&target); // never leave half a backup behind
+            let _ = std::fs::remove_file(target); // never leave half a backup behind
             Err(match outcome {
                 Err(e) => e.to_string(),
                 Ok(_) => "the backup file is empty".into(),
@@ -194,7 +257,12 @@ async fn make_backup(conn: &mut SqliteConnection, dir: &Path, secs: u64, version
     }
 }
 
-async fn applied_versions(conn: &mut SqliteConnection) -> Result<Vec<i64>, sqlx::Error> {
+/// Waits until a file's content is on the disk.
+pub(crate) fn sync_file(path: &Path) -> Result<(), String> {
+    std::fs::OpenOptions::new().write(true).open(path).and_then(|f| f.sync_all()).map_err(|e| e.to_string())
+}
+
+pub(crate) async fn applied_versions(conn: &mut SqliteConnection) -> Result<Vec<i64>, sqlx::Error> {
     let has_table: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations')",
     )
@@ -225,7 +293,10 @@ pub async fn prepare(db_path: &Path, backups_dir: &Path, migrations: &[Migration
         status.problem = Some(problem);
         status.detail = Some(detail);
         if status.backup.is_none() {
-            status.backup = newest_backup(backups_dir);
+            // The newest of the backups before migrations and the weekly ones.
+            let candidates = [newest_backup(backups_dir), newest_backup(&backups_dir.join(crate::backup::AUTO_DIR))];
+            let key = |p: &PathBuf| p.file_name().and_then(|n| n.to_str()).and_then(backup_key);
+            status.backup = candidates.into_iter().flatten().max_by_key(key);
         }
     }
     status
@@ -278,7 +349,7 @@ async fn prepare_inner(status: &mut DbStatus, migrations: &[Migration], now: u64
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -298,6 +369,17 @@ mod tests {
         assert_eq!(utc_parts(1_798_247_730), (2026, 12, 26, 1, 15, 30));
         assert_eq!(utc_parts(1_798_761_599), (2026, 12, 31, 23, 59, 59));
         assert_eq!(utc_parts(1_798_761_600), (2027, 1, 1, 0, 0, 0));
+    }
+
+    #[test]
+    fn time_stamps_round_trip() {
+        for secs in [0, 951_782_400, 1_798_247_730, 1_798_761_599, 1_798_761_600] {
+            assert_eq!(stamp_secs(&time_stamp(secs)), Some(secs));
+        }
+        assert_eq!(iso_time(1_798_247_730), "2026-12-26T01:15:30Z");
+        for bad in ["20261301-000000", "20260230-000000", "20261226-250000", "20261226011530", "2026122é-01153"] {
+            assert_eq!(stamp_secs(bad), None, "{bad}");
+        }
     }
 
     #[test]
@@ -341,9 +423,9 @@ mod tests {
     }
 
     /// A folder under the system temp dir, removed afterwards (never the app's own data).
-    struct TempDir(PathBuf);
+    pub(crate) struct TempDir(pub(crate) PathBuf);
     impl TempDir {
-        fn new(name: &str) -> Self {
+        pub(crate) fn new(name: &str) -> Self {
             let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().subsec_nanos();
             let dir = std::env::temp_dir().join(format!("reading-epub-dbtest-{name}-{}-{nanos}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
@@ -362,17 +444,17 @@ mod tests {
         }
     }
 
-    const NOW: u64 = 1_798_247_730;
-    fn run<F: std::future::Future>(f: F) -> F::Output {
+    pub(crate) const NOW: u64 = 1_798_247_730;
+    pub(crate) fn run<F: std::future::Future>(f: F) -> F::Output {
         tauri::async_runtime::block_on(f)
     }
 
-    async fn open(path: &Path) -> SqliteConnection {
+    pub(crate) async fn open(path: &Path) -> SqliteConnection {
         SqliteConnectOptions::new().filename(path).connect().await.unwrap()
     }
 
     /// A database migrated up to `version` by the plugin's way of migrating, with some rows.
-    async fn database_at(path: &Path, version: i64) {
+    pub(crate) async fn database_at(path: &Path, version: i64) {
         let mut conn = SqliteConnectOptions::new()
             .filename(path)
             .create_if_missing(true)
@@ -410,7 +492,7 @@ mod tests {
         rows
     }
 
-    async fn count(path: &Path, table: &str) -> i64 {
+    pub(crate) async fn count(path: &Path, table: &str) -> i64 {
         let mut conn = open(path).await;
         let n = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
             .fetch_one(&mut conn)
@@ -420,7 +502,7 @@ mod tests {
         n
     }
 
-    fn latest() -> i64 {
+    pub(crate) fn latest() -> i64 {
         crate::migrations().iter().map(|m| m.version).max().unwrap()
     }
 

@@ -99,7 +99,7 @@ export function openPositionSaver(
       if (closed && saver.unsaved() === null) release();
     },
   });
-  unregister = beforeAppClose(saver.flush);
+  unregister = beforeAppClose(saver.flush, () => saver.unsaved() !== null);
   return {
     saver,
     async close() {

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef, useState } from "react";
+import { useRestore } from "../features/settings/backup/useRestore";
 import { dbProblemText, type DbStatus } from "./dbStatus";
 
 const button =
@@ -9,12 +10,15 @@ const button =
 
 /**
  * Shown instead of the app when the database can't be used (CLAUDE.md "Keamanan data"): what
- * happened, where the database and its backup are, "Buka folder" and "Tutup". Nothing else runs,
- * so nothing can write to the database.
+ * happened, where the database and its backup are, "Buka folder", "Pulihkan dari cadangan…" and
+ * "Tutup". Nothing else runs, so nothing can write to the database.
  */
 export function DatabaseErrorScreen({ status }: { status: DbStatus }) {
   const text = dbProblemText(status);
   const [revealError, setRevealError] = useState<string | null>(null);
+  const restore = useRestore(true);
+  // While old files wait to go back there must be no second restore.
+  const canRestore = status.problem !== "restoreIncomplete" && status.dbPath !== "";
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => closeRef.current?.focus(), []);
 
@@ -67,6 +71,16 @@ export function DatabaseErrorScreen({ status }: { status: DbStatus }) {
           <button type="button" onClick={reveal} className={`${button} border border-line hover:bg-panel`}>
             Buka folder
           </button>
+          {canRestore && (
+            <button
+              type="button"
+              onClick={restore.pick}
+              disabled={restore.checking}
+              className={`${button} border border-line hover:bg-panel disabled:text-muted`}
+            >
+              {restore.checking ? "Memeriksa…" : "Pulihkan dari cadangan…"}
+            </button>
+          )}
           <button
             ref={closeRef}
             type="button"
@@ -81,6 +95,12 @@ export function DatabaseErrorScreen({ status }: { status: DbStatus }) {
             </span>
           )}
         </div>
+        {restore.error && (
+          <p role="alert" className="mt-3 text-caption text-error">
+            {restore.error}
+          </p>
+        )}
+        {restore.dialog}
       </div>
     </main>
   );

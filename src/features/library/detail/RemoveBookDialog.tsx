@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from "react";
 import { exportHighlights } from "../../highlights/exportMarkdown";
 import { listHighlights } from "../../highlights/highlightsRepo";
-import { secondaryButton } from "../buttons";
+import { dangerButton, secondaryButton } from "../buttons";
 import {
   getRemoveRequest,
   REMOVAL_FALLBACK,
@@ -9,11 +9,6 @@ import {
   subscribeRemoveRequest,
   type RemoveRequest,
 } from "./removeBook";
-
-const dangerButton =
-  "inline-flex shrink-0 items-center gap-2 rounded-md bg-error px-3 py-1.5 text-body font-medium text-app " +
-  "hover:bg-error/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
-  "disabled:pointer-events-none disabled:opacity-50";
 
 type ExportState = { kind: "idle" } | { kind: "busy" } | { kind: "saved"; path: string } | { kind: "error"; message: string };
 

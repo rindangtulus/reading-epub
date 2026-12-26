@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { beforeAppClose } from "../../lib/closeGuard";
+import { beforeAppClose, trackWrite } from "../../lib/closeGuard";
 import { ActiveTimeTracker, type SessionSnapshot } from "./readingSession";
 import { insertSession, updateSession } from "./readingSessionsRepo";
 
@@ -97,7 +97,7 @@ export function useReadingSession(bookId: number, counting: boolean): (chars?: n
       unlistenFocus?.();
       activity.current = () => {};
       tracker.current = null;
-      void write(t.finish(Date.now()), true);
+      void trackWrite(write(t.finish(Date.now()), true));
     };
   }, [bookId]);
 

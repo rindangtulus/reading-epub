@@ -8,6 +8,8 @@ import {
   ReadingSettingsProvider,
 } from "./features/settings/reading/ReadingSettingsContext";
 import { loadAppTheme } from "./features/settings/appTheme";
+import { takeRestoreOutcome } from "./features/settings/backup/backups";
+import { RestoreOutcomeDialog } from "./features/settings/backup/RestoreOutcomeDialog";
 import { installCloseGuard } from "./lib/closeGuard";
 import { DatabaseErrorScreen } from "./lib/DatabaseErrorScreen";
 import { getDbStatus, type DbStatus } from "./lib/dbStatus";
@@ -32,10 +34,16 @@ const dbStatus = await getDbStatus().catch(
     appVersion: 0,
   }),
 );
+// A restore ran (or was undone) before this start: told once, whatever the page shows.
+const restoreOutcome = await takeRestoreOutcome().catch((err: unknown) => {
+  console.error("Restore outcome not known", err);
+  return null;
+});
 if (dbStatus.problem) {
   root.render(
     <React.StrictMode>
       <DatabaseErrorScreen status={dbStatus} />
+      <RestoreOutcomeDialog outcome={restoreOutcome} />
     </React.StrictMode>,
   );
 } else {
@@ -47,6 +55,7 @@ if (dbStatus.problem) {
     <React.StrictMode>
       <ReadingSettingsProvider initial={readingSettings}>
         <App />
+        <RestoreOutcomeDialog outcome={restoreOutcome} />
       </ReadingSettingsProvider>
     </React.StrictMode>,
   );

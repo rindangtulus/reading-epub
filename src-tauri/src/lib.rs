@@ -1,7 +1,10 @@
 mod app_name;
+mod backup;
+mod data_commands;
 mod database;
 mod export;
 mod profile;
+mod restore;
 #[cfg(feature = "test-hooks")]
 mod test_hooks;
 
@@ -21,7 +24,9 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 
 use app_name::app_title;
 use database::DbStatus;
+use data_commands::DataState;
 use profile::Profile;
+use restore::Dirs;
 
 /// File name of the SQLite database inside the app data directory.
 const DB_FILE_NAME: &str = "library.db";
@@ -266,20 +271,20 @@ pub fn run() {
             let covers_dir = data_dir.join("covers");
             std::fs::create_dir_all(&covers_dir)?;
 
-            // Backup and migrations before anything opens the database (src/database.rs). When
-            // that fails the SQL plugin isn't registered at all: the page shows why and nothing
-            // can write to the database.
-            let db_path = data_dir.join(DB_FILE_NAME);
-            let status = tauri::async_runtime::block_on(database::prepare(
-                &db_path,
-                &data_dir.join(BACKUPS_DIR_NAME),
-                &migrations(),
-                database::now_secs(),
-            ));
-            if status.problem.is_none() {
+            // A pending restore, then backup and migrations, before anything opens the database
+            // (src/restore.rs, src/database.rs). When that fails the SQL plugin isn't registered
+            // at all: the page shows why and nothing can write to the database.
+            let dirs = Dirs::new(data_dir);
+            let db_path = dirs.db();
+            let mut hook = restore_hook(profile.as_ref());
+            let (status, outcome) =
+                tauri::async_runtime::block_on(restore::start(&dirs, &migrations(), database::now_secs(), &mut *hook));
+            let ready = status.problem.is_none();
+            if ready {
                 app.handle().plugin(tauri_plugin_sql::Builder::default().build())?;
             }
             app.manage(status);
+            app.manage(DataState::new(dirs, outcome));
 
             // Absolute path: tauri-plugin-sql would otherwise resolve against the app *config*
             // dir, but CLAUDE.md keeps app data (DB, covers) in the app *data* dir.
@@ -291,6 +296,9 @@ pub fn run() {
                 covers_dir,
                 profile: profile.as_ref().map(|p| p.name().to_owned()),
             });
+            if ready {
+                start_auto_backup(app.handle().clone());
+            }
             Ok(())
         });
 
@@ -303,6 +311,14 @@ pub fn run() {
         delete_cover,
         finish_close,
         export::export_markdown,
+        data_commands::get_auto_backup,
+        data_commands::take_restore_outcome,
+        data_commands::backup_now,
+        data_commands::restore_pick,
+        data_commands::restore_cancel,
+        data_commands::restore_start,
+        data_commands::restarts_itself,
+        data_commands::restart_app,
         export::export_csv
     ]);
     #[cfg(feature = "test-hooks")]
@@ -313,14 +329,45 @@ pub fn run() {
         delete_cover,
         finish_close,
         export::export_markdown,
+        data_commands::get_auto_backup,
+        data_commands::take_restore_outcome,
+        data_commands::backup_now,
+        data_commands::restore_pick,
+        data_commands::restore_cancel,
+        data_commands::restore_start,
+        data_commands::restarts_itself,
+        data_commands::restart_app,
         export::export_csv,
         test_hooks::test_import_paths,
-        test_hooks::test_export_csv
+        test_hooks::test_export_csv,
+        test_hooks::test_backup_to,
+        test_hooks::test_restore_check
     ]);
 
     builder
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// The weekly backup, on its own thread and connection, once the app has been open for a moment.
+fn start_auto_backup(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(backup::AUTO_DELAY);
+        let data = app.state::<DataState>();
+        tauri::async_runtime::block_on(data.auto.run(&data.dirs.db(), &data.auto_dir(), database::now_secs()));
+    });
+}
+
+type RestoreHook = Box<dyn FnMut(restore::Step) -> Result<(), String> + Send>;
+
+/// Nothing to do between the steps of a restore; tests make it fail or stop the app there.
+#[cfg(not(feature = "test-hooks"))]
+fn restore_hook(_profile: Option<&Profile>) -> RestoreHook {
+    Box::new(|_| Ok(()))
+}
+#[cfg(feature = "test-hooks")]
+fn restore_hook(profile: Option<&Profile>) -> RestoreHook {
+    test_hooks::restore_hook(profile)
 }
 
 /// The main window comes from tauri.conf.json (`create: false`) and is built here, so a

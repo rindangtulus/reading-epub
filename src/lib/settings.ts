@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { trackWrite } from "./closeGuard";
 import { getDb } from "./db";
 
 /**
@@ -26,12 +27,15 @@ export async function getSetting<T>(key: string, isValid: (v: unknown) => v is T
   return isValid(value) ? value : undefined;
 }
 
-export async function setSetting(key: string, value: unknown): Promise<void> {
+export function setSetting(key: string, value: unknown): Promise<void> {
   cache.set(key, value);
-  const db = await getDb();
-  await db.execute(
-    "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    [key, JSON.stringify(value)],
+  return trackWrite(
+    getDb().then(async (db) => {
+      await db.execute(
+        "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [key, JSON.stringify(value)],
+      );
+    }),
   );
 }
 

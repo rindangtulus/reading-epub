@@ -77,7 +77,7 @@ export function ReadingSettingsProvider({ initial, children }: { initial: Readin
       ),
     [],
   );
-  useEffect(() => beforeAppClose(writer.flush), [writer]);
+  useEffect(() => beforeAppClose(writer.flush, () => writer.unsaved() !== null), [writer]);
 
   useLayoutEffect(() => applyUiTheme(appTheme, settings), [appTheme, settings]);
 

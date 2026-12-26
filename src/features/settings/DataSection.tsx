@@ -6,6 +6,7 @@ import { listAllHighlights } from "../highlights/highlightsRepo";
 import { ExportStatus } from "../highlights/useHighlightExport";
 import { useExportAction } from "../vocab/useExportAction";
 import { exportVocabCsv, loadVocabEntries } from "../vocab/vocabEntries";
+import { BackupControls } from "./backup/BackupControls";
 import { SettingRow, settingButton } from "./SettingRow";
 
 /** Where the database is, with "Buka folder". */
@@ -46,13 +47,14 @@ function DatabaseLocation() {
   );
 }
 
-/** Pengaturan > Data: where the data is, and the exports. */
+/** Pengaturan > Data: where the data is, its backups, and the exports. */
 export function DataSection() {
   const highlightExport = useExportAction();
   const vocabExport = useExportAction();
   return (
     <>
       <DatabaseLocation />
+      <BackupControls />
       <SettingRow
         label="Ekspor semua highlight"
         description="Satu file Markdown berisi highlight dan catatan dari semua buku, per buku lalu per bab."

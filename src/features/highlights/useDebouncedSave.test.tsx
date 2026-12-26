@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPendingChanges } from "../../lib/closeGuard";
 import { normalizeNote } from "./highlightsRepo";
 import { useDebouncedSave, type SaveStatus } from "./useDebouncedSave";
 
@@ -65,5 +66,22 @@ describe("normalizeNote", () => {
   it("trims, and an empty note is none", () => {
     expect(normalizeNote("  satu \n")).toBe("satu");
     expect(normalizeNote(" \n\t")).toBeNull();
+  });
+
+  it("saves what is being typed when the app closes, or before a backup", async () => {
+    render("a");
+    render("ab");
+    await act(async () => expect(await flushPendingChanges()).toBe(true));
+    expect(save).toHaveBeenCalledExactlyOnceWith("ab");
+  });
+
+  it("reports a note that can't be saved", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render("a");
+    save.mockRejectedValueOnce(new Error("disk full"));
+    render("ab");
+    await act(async () => expect(await flushPendingChanges()).toBe(false));
+    await act(async () => expect(await flushPendingChanges()).toBe(true)); // saved the second time
+    vi.restoreAllMocks();
   });
 });
