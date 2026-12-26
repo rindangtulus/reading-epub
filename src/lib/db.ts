@@ -3,7 +3,7 @@ import { getAppPaths } from "./appPaths";
 
 let dbPromise: Promise<Database> | null = null;
 
-/** Absolute path of the database file (shown later in Pengaturan → Data). */
+/** Absolute path of the database file (shown in Pengaturan › Data). */
 export async function getDbPath(): Promise<string> {
   return (await getAppPaths()).dbUrl.replace(/^sqlite:/, "");
 }

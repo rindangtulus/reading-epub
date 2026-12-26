@@ -38,18 +38,15 @@ function noteItem(note: string): string {
   return [`- **Catatan:** ${first}`, ...rest.map((line) => (line.trim() ? `  ${line}` : ""))].join("\n");
 }
 
-/**
- * The highlights of a book as Markdown (CLAUDE.md "Highlight & Catatan" > Ekspor): the book's
- * title and author, then per chapter each quote as a blockquote with its color and note.
- * Quotes are escaped (they are the book's text); notes are kept as written, Markdown included.
- */
-export function highlightsMarkdown(book: ExportBook, highlights: readonly Highlight[], exportedAt = new Date()): string {
-  const date = exportedAt.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  const out: string[] = [`# ${escapeMarkdown(book.title.trim() || "Tanpa judul")}`, ""];
+const exportDate = (at: Date) => at.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+
+/** One book's part of an export: a heading of `level` with the title, and its chapters below it. */
+function bookLines(book: ExportBook, highlights: readonly Highlight[], level: 1 | 2, summary: string): string[] {
+  const out: string[] = [`${"#".repeat(level)} ${escapeMarkdown(book.title.trim() || "Tanpa judul")}`, ""];
   if (book.author?.trim()) out.push(`**Penulis:** ${escapeMarkdown(book.author.trim())}`, "");
-  out.push(`*${formatCount(highlights.length)} highlight · diekspor ${date}*`, "");
+  out.push(`*${summary}*`, "");
   for (const group of chapters(highlights)) {
-    out.push(`## ${escapeMarkdown(group.chapter)}`, "");
+    out.push(`${"#".repeat(level + 1)} ${escapeMarkdown(group.chapter)}`, "");
     for (const h of group.items) {
       out.push(`> ${escapeMarkdown(h.text.replace(/\s+/gu, " ").trim())}`, "");
       out.push(`- **Warna:** ${HIGHLIGHT_COLOR_LABELS[h.color] ?? h.color}`);
@@ -57,7 +54,53 @@ export function highlightsMarkdown(book: ExportBook, highlights: readonly Highli
       out.push("");
     }
   }
-  return `${out.join("\n").trimEnd()}\n`;
+  return out;
+}
+
+const toFile = (lines: readonly string[]) => `${lines.join("\n").trimEnd()}\n`;
+
+/**
+ * The highlights of a book as Markdown (CLAUDE.md "Highlight & Catatan" > Ekspor): the book's
+ * title and author, then per chapter each quote as a blockquote with its color and note.
+ * Quotes are escaped (they are the book's text); notes are kept as written, Markdown included.
+ */
+export function highlightsMarkdown(book: ExportBook, highlights: readonly Highlight[], exportedAt = new Date()): string {
+  const summary = `${formatCount(highlights.length)} highlight · diekspor ${exportDate(exportedAt)}`;
+  return toFile(bookLines(book, highlights, 1, summary));
+}
+
+/** A highlight with its book, for the export of all books. */
+export type HighlightWithBook = Highlight & { book_title: string; book_author: string | null };
+
+/** The books of `rows` by title (Indonesian order, "Jilid 2" before "Jilid 10"), each with its highlights. */
+function byBook(rows: readonly HighlightWithBook[]): { book: ExportBook; highlights: HighlightWithBook[] }[] {
+  const books = new Map<number, { book: ExportBook; highlights: HighlightWithBook[] }>();
+  for (const row of rows) {
+    const entry = books.get(row.book_id);
+    if (entry) entry.highlights.push(row);
+    else books.set(row.book_id, { book: { title: row.book_title, author: row.book_author }, highlights: [row] });
+  }
+  const collator = new Intl.Collator("id", { numeric: true, sensitivity: "base" });
+  return [...books.values()].sort(
+    (a, b) =>
+      collator.compare(a.book.title.trim(), b.book.title.trim()) ||
+      collator.compare(a.book.author ?? "", b.book.author ?? ""),
+  );
+}
+
+/** Every book's highlights in one Markdown file: per book, then per chapter. */
+export function allHighlightsMarkdown(rows: readonly HighlightWithBook[], exportedAt = new Date()): string {
+  const books = byBook(rows);
+  const out = [
+    "# Semua highlight",
+    "",
+    `*${formatCount(rows.length)} highlight dari ${formatCount(books.length)} buku · diekspor ${exportDate(exportedAt)}*`,
+    "",
+  ];
+  for (const { book, highlights } of books) {
+    out.push(...bookLines(book, highlights, 2, `${formatCount(highlights.length)} highlight`));
+  }
+  return toFile(out);
 }
 
 /** Names Windows reserves for devices: not usable as a file name, with any extension. */
@@ -87,6 +130,14 @@ export async function exportHighlights(book: ExportBook, highlights: readonly Hi
   return invoke<string | null>("export_markdown", {
     defaultName: exportFileName(book.title),
     content: highlightsMarkdown(book, highlights),
+  });
+}
+
+/** Like exportHighlights, for every book: one file (Pengaturan > Data). */
+export async function exportAllHighlights(rows: readonly HighlightWithBook[]): Promise<string | null> {
+  return invoke<string | null>("export_markdown", {
+    defaultName: "Semua highlight.md",
+    content: allHighlightsMarkdown(rows),
   });
 }
 

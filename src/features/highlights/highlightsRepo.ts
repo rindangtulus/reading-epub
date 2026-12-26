@@ -28,6 +28,16 @@ export async function listHighlights(bookId: number): Promise<Highlight[]> {
   return db.select<Highlight[]>(`SELECT ${COLUMNS} FROM highlights WHERE book_id = $1 ORDER BY id`, [bookId]);
 }
 
+/** The highlights of every book, with the book's title and author (Pengaturan > Data > ekspor). */
+export async function listAllHighlights(): Promise<Array<Highlight & { book_title: string; book_author: string | null }>> {
+  const db = await getDb();
+  const columns = COLUMNS.split(", ").map((c) => `h.${c}`).join(", ");
+  return db.select(
+    `SELECT ${columns}, b.title AS book_title, b.author AS book_author
+     FROM highlights h JOIN books b ON b.id = h.book_id ORDER BY h.book_id, h.id`,
+  );
+}
+
 /**
  * Saves a highlight. The same text of the same book highlighted again keeps its row and only
  * takes the new color (and the merged notes, when given).

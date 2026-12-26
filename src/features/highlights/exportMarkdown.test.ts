@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, escapeMarkdown, exportFileName, highlightsMarkdown } from "./exportMarkdown";
+import { allHighlightsMarkdown, baseName, escapeMarkdown, exportFileName, highlightsMarkdown } from "./exportMarkdown";
 import type { Highlight } from "./highlightsRepo";
 
 const h = (id: number, cfi: string, text: string, extra: Partial<Highlight> = {}): Highlight => ({
@@ -88,5 +88,71 @@ describe("exportFileName", () => {
   it("gives the file name of a path", () => {
     expect(baseName("C:\\Users\\a\\Buku - Highlight.md")).toBe("Buku - Highlight.md");
     expect(baseName("/home/a/b.md")).toBe("b.md");
+  });
+});
+
+describe("allHighlightsMarkdown", () => {
+  it("puts every book in one file: by title, then per chapter in reading order", () => {
+    const row = (book_id: number, title: string, author: string | null, x: Highlight) => ({
+      ...x,
+      book_id,
+      book_title: title,
+      book_author: author,
+    });
+    const md = allHighlightsMarkdown(
+      [
+        row(1, "Seri 10", null, h(1, "epubcfi(/6/4!/4/2,/1:0,/1:5)", "Sepuluh")),
+        row(2, "Seri 2", "A. Penulis", h(3, "epubcfi(/6/6!/4/2,/1:0,/1:5)", "Akhir", { chapter_title: null })),
+        row(2, "Seri 2", "A. Penulis", h(2, "epubcfi(/6/4!/4/2,/1:0,/1:5)", "Awal", { note: "Catatan" })),
+      ],
+      new Date(2026, 11, 26),
+    );
+    expect(md).toBe(
+      [
+        "# Semua highlight",
+        "",
+        "*3 highlight dari 2 buku · diekspor 26 Desember 2026*",
+        "",
+        "## Seri 2",
+        "",
+        "**Penulis:** A. Penulis",
+        "",
+        "*2 highlight*",
+        "",
+        "### Bab 1",
+        "",
+        "> Awal",
+        "",
+        "- **Warna:** Kuning",
+        "- **Catatan:** Catatan",
+        "",
+        "### Tanpa judul bab",
+        "",
+        "> Akhir",
+        "",
+        "- **Warna:** Kuning",
+        "",
+        "## Seri 10",
+        "",
+        "*1 highlight*",
+        "",
+        "### Bab 1",
+        "",
+        "> Sepuluh",
+        "",
+        "- **Warna:** Kuning",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps two books with the same title apart", () => {
+    const x = h(1, "epubcfi(/6/4!/4/2,/1:0,/1:5)", "Teks");
+    const md = allHighlightsMarkdown([
+      { ...x, book_id: 1, book_title: "Puisi", book_author: "B" },
+      { ...x, id: 2, book_id: 2, book_title: "Puisi", book_author: "A" },
+    ]);
+    expect(md.match(/^## Puisi$/gmu)).toHaveLength(2);
+    expect(md.indexOf("**Penulis:** A")).toBeLessThan(md.indexOf("**Penulis:** B"));
   });
 });

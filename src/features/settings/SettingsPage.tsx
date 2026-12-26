@@ -3,10 +3,6 @@ import { PageHeader, SectionTitle } from "../../lib/PageHeader";
 import { SegmentedControl } from "../../lib/SegmentedControl";
 import { ToggleSwitch } from "../../lib/ToggleSwitch";
 import { SPINE_STYLE_OPTIONS, useSpineStyle } from "../library/librarySettings";
-import { ExportStatus } from "../highlights/useHighlightExport";
-import { useExportAction } from "../vocab/useExportAction";
-import { exportVocabCsv, loadVocabEntries } from "../vocab/vocabEntries";
-import { APP_THEME_OPTIONS, useAppTheme } from "./appTheme";
 import {
   MEANING_LANGUAGE_OPTIONS,
   useAutoFetchSetting,
@@ -14,6 +10,8 @@ import {
   useMeaningOnSelect,
   useVocabUnderline,
 } from "../vocab/vocabSettings";
+import { APP_THEME_OPTIONS, useAppTheme } from "./appTheme";
+import { DataSection } from "./DataSection";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -37,7 +35,6 @@ export function SettingsPage() {
   const [languages, setLanguages] = useMeaningLanguages();
   const [autoFetch, setAutoFetch] = useAutoFetchSetting();
   const [spineStyle, setSpineStyle] = useSpineStyle();
-  const vocabExport = useExportAction();
   return (
     <div className="flex h-full flex-col">
       <PageHeader title="Pengaturan" />
@@ -103,30 +100,7 @@ export function SettingsPage() {
             />
           </Section>
           <Section title="Data">
-            <div className="flex items-center justify-between gap-4">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-body">Ekspor semua Vocab (CSV)</span>
-                <span className="text-caption text-muted">
-                  Kata, arti ID, arti EN, Catatanku, konteks, buku, dan status. Bisa diimpor ke Anki atau dibuka di Excel.
-                </span>
-              </span>
-              <button
-                type="button"
-                disabled={vocabExport.busy}
-                onClick={() =>
-                  void vocabExport.run(async () => {
-                    const entries = await loadVocabEntries();
-                    if (!entries.length) throw "Belum ada kata tersimpan untuk diekspor.";
-                    return exportVocabCsv(entries, "Semua kata");
-                  })
-                }
-                className="h-8 shrink-0 rounded-md border border-line bg-app px-3 text-body font-medium hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:text-muted"
-              >
-                Ekspor CSV
-              </button>
-            </div>
-            {vocabExport.state.kind !== "idle" && <ExportStatus state={vocabExport.state} />}
-            <p className="text-caption text-muted">Lokasi database dan ekspor semua highlight: segera hadir.</p>
+            <DataSection />
           </Section>
           <Section title="Tentang">
             <Soon />
