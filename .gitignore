@@ -27,6 +27,12 @@ dist-ssr
 CLAUDE.md
 
 # Book files are never committed; put local test EPUBs in test-books/
+
+# Data of the app: databases and backups
+*.db
+*.db-wal
+*.db-shm
+Purposetakaan-cadangan-*.zip
 *.epub
 test-books/
 

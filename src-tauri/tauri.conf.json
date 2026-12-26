@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "EPUB Reader",
-  "version": "0.1.0",
+  "productName": "Purposetakaan",
+  "mainBinaryName": "Purposetakaan",
+  "version": "1.0.0",
   "identifier": "com.rindang.readingepub",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -45,13 +46,28 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "publisher": "rindangtulus",
+    "copyright": "Copyright (c) 2026 rindangtulus",
+    "license": "MIT",
+    "shortDescription": "Purposetakaan",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": ["Indonesian"],
+        "customLanguageFiles": { "Indonesian": "nsis/Indonesian.nsh" },
+        "installerHooks": "nsis/hooks.nsh"
+      }
+    }
   }
 }
