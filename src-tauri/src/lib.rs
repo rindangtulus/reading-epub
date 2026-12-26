@@ -54,7 +54,7 @@ struct AppPaths {
     /// Connection string for `Database.load` (the database `database::prepare` migrated).
     db_url: String,
     covers_dir: PathBuf,
-    /// `None` for the user's normal data; e.g. `"test"` for automated tests.
+    /// `None` for the user's Library (release builds only); `"dev"`, or `"test"` for automated tests.
     profile: Option<String>,
 }
 

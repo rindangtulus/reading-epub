@@ -39,8 +39,12 @@ npm run tauri:test    # app dengan profil "test": Library kosong yang terpisah
 
 Env var `READING_EPUB_PROFILE=<nama>` (huruf kecil, angka, `-`) membuat app menyimpan DB, cover,
 dan scope file di `<app data>/profiles/<nama>/`, dan data WebView di
-`<app local data>/profiles/<nama>/webview/`. Judul jendela diberi akhiran `[nama]`. Tanpa env var,
-app memakai data utama seperti biasa. `npm run tauri:test` juga memakai port dev 1430 dan folder
+`<app local data>/profiles/<nama>/webview/`. Judul jendela diberi akhiran `[nama]`.
+
+Tanpa env var, build debug (`npm run tauri dev`) memakai profil `dev` ("Purposetakaan [dev]"). Hanya
+build rilis yang memakai Library utama; build debug tidak pernah membukanya, juga tidak dengan
+`READING_EPUB_PROFILE=default`. Untuk mengisi profil `dev` dengan data nyata, pakai Pengaturan › Data ›
+"Pulihkan dari cadangan…". `npm run tauri:test` juga memakai port dev 1430 dan folder
 build `src-tauri/target/test-profile`, jadi bisa berjalan bersamaan dengan `npm run tauri dev`.
 Hapus folder `profiles/test` untuk mengulang dari Library kosong.
 

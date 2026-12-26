@@ -21,6 +21,7 @@ mod tests {
         assert_eq!(APP_NAME, "Purposetakaan");
         assert_eq!(app_title(None), "Purposetakaan");
         assert_eq!(app_title(Some("test")), "Purposetakaan [test]");
+        assert_eq!(app_title(Some("dev")), "Purposetakaan [dev]");
     }
 
     /// The name may change; where the user's data lives may not.
