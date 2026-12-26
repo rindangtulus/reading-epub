@@ -21,6 +21,7 @@ import {
   readActions,
   type ReadAction,
 } from "./bookInfo";
+import { formatCount } from "../../../lib/format";
 
 interface BookDetailDialogProps {
   book: BookSummary;
@@ -203,7 +204,7 @@ export function BookDetailDialog({
                   icon: <IconBookmark width={18} height={18} />,
                   onSelect: () => setPickerOpen(true),
                   description: bookCollections.length
-                    ? `Di ${bookCollections.length} koleksi`
+                    ? `Di ${formatCount(bookCollections.length)} koleksi`
                     : collections.length
                       ? "Belum di koleksi mana pun"
                       : "Belum ada koleksi",
@@ -393,7 +394,7 @@ function AnnotationSummary({
             title={disabled && p.needsFile ? "File buku tidak ditemukan" : p.hint}
             className="rounded-sm text-ink tabular-nums underline decoration-line underline-offset-4 hover:decoration-ink disabled:no-underline disabled:text-muted focus-visible:outline-2 focus-visible:outline-accent"
           >
-            {p.n.toLocaleString("id-ID")} {p.label}
+            {formatCount(p.n)} {p.label}
           </button>
         </span>
       ))}

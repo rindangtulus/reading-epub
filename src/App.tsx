@@ -69,11 +69,16 @@ export default function App() {
 
   useAutoFetch();
 
-  // Ctrl/Cmd+O: import one file into the Library, then open it.
+  // Ctrl/Cmd+O: import one file into the Library, then open it. Cancelled: stay where you are
+  // (the Reader too); otherwise the Library shows why nothing opened (the error, or the import
+  // still running), so an open Reader closes first (its position is saved).
   const importAndRead = useCallback(async () => {
-    const book = await importForReading();
-    if (book) openBook(book);
-    else setPage("library"); // show the import error, if any
+    const result = await importForReading();
+    if (result.kind === "book") openBook(result.book);
+    else if (result.kind !== "cancelled") {
+      setReading(null);
+      setPage("library");
+    }
   }, [importForReading, openBook]);
 
   useGlobalShortcuts({

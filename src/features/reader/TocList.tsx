@@ -100,6 +100,6 @@ export function TocList({ toc, activeItem, onNavigate }: TocListProps) {
   return toc.length ? (
     <div className="pr-2 pb-4">{renderItems(toc, 0)}</div>
   ) : (
-    <p className="px-4 py-3 text-body text-muted">Buku ini tidak punya daftar isi.</p>
+    <p className="px-4 py-3 text-body text-muted">Buku ini tidak punya Daftar Isi.</p>
   );
 }

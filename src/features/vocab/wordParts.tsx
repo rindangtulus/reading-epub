@@ -4,6 +4,7 @@ import { normalizeNote } from "../highlights/highlightsRepo";
 import { useDebouncedSave, type SaveStatus } from "../highlights/useDebouncedSave";
 import { audioOf, BrowserButton, FullMeaning, PronounceButton } from "./dictionary/MeaningView";
 import { useMeaning } from "./dictionary/useMeaning";
+import { formatCount } from "../../lib/format";
 
 /** Time after the last key press before "Catatanku" is saved (ms). */
 export const WORD_NOTE_SAVE_DELAY = 300;
@@ -124,7 +125,7 @@ export function DeleteWord({
   }
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-app p-2.5">
-      <p className="text-body">Hapus kata ini beserta {contexts} konteks dan catatannya dari semua buku?</p>
+      <p className="text-body">Hapus kata ini beserta {formatCount(contexts)} konteks dan catatannya dari semua buku?</p>
       <div className="flex justify-end gap-2">
         <button type="button" autoFocus onClick={() => onConfirming(false)} className={`${wordButton} border border-line hover:bg-panel`}>
           Batal
@@ -158,7 +159,7 @@ export function BaseWordView({ word, from, onBack }: { word: string; from: strin
         {from}
       </button>
       <div className="flex min-w-0 items-baseline gap-2">
-        <h3 className="min-w-0 text-lg font-semibold break-words">{word}</h3>
+        <h3 className="min-w-0 text-title break-words">{word}</h3>
         <span className="shrink-0 text-caption font-medium text-muted uppercase">en</span>
         <span className="shrink-0 self-center">
           <PronounceButton word={word} lang="en" audio={audioOf(meaning.slots)} />

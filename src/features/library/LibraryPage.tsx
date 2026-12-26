@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { IconClose, IconOpen, IconViewGrid, IconViewList, IconViewShelf } from "../../lib/icons";
 import { PageHeader } from "../../lib/PageHeader";
+import { modShortcut } from "../../lib/platform";
 import { SegmentedControl, type SegmentOption } from "../../lib/SegmentedControl";
 import { useSetting } from "../../lib/settings";
 import { confirmStartOver } from "./detail/startOver";
@@ -145,7 +146,10 @@ export function LibraryPage({
 
   // The Reader opened (e.g. Ctrl+O): a modal dialog would stay above it.
   useEffect(() => {
-    if (covered) setDetailId(null);
+    if (covered) {
+      setDetailId(null);
+      setManaging(false);
+    }
   }, [covered]);
 
   // Back from the Reader: the book just read is selected and the view has keyboard focus. The
@@ -210,7 +214,7 @@ export function LibraryPage({
               className={primaryButton}
               onClick={() => void library.importFiles()}
               disabled={busy}
-              title="Impor satu atau beberapa file EPUB (Ctrl+O untuk impor lalu langsung baca)"
+              title={`Impor satu atau beberapa file EPUB (${modShortcut("O")} untuk impor lalu langsung baca)`}
             >
               <IconOpen width={18} height={18} />
               Impor file
@@ -271,12 +275,12 @@ export function LibraryPage({
         {!loaded || !viewLoaded ? null : books.length === 0 ? (
           <EmptyState
             title="Belum ada buku di Library."
-            hint="Impor file atau folder EPUB untuk mulai membaca, atau tekan Ctrl+O."
+            hint={`Impor file atau folder EPUB untuk mulai membaca, atau tekan ${modShortcut("O")}.`}
           />
         ) : activeCollection && pool.length === 0 ? (
           <EmptyState
             title={`Koleksi “${activeCollection.name}” masih kosong.`}
-            hint="Tambahkan buku lewat Detail Buku → ⋯ → Tambah ke koleksi."
+            hint="Tambahkan buku lewat Detail Buku › ⋯ › Tambah ke koleksi."
           >
             <button type="button" className={secondaryButton} onClick={() => setCollectionId(null)}>
               Tampilkan semua buku
@@ -348,7 +352,8 @@ export function LibraryPage({
         />
       )}
 
-      {managing && <ManageCollectionsDialog api={collections} onClose={() => setManaging(false)} />}
+      {/* Not even for the one render before the effect above closes it: it would cover the Reader. */}
+      {managing && !covered && <ManageCollectionsDialog api={collections} onClose={() => setManaging(false)} />}
     </div>
   );
 }

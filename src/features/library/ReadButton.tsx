@@ -1,4 +1,5 @@
 import { IconBookOpen, IconRelocate } from "../../lib/icons";
+import { modShortcut } from "../../lib/platform";
 import type { BookSummary } from "./booksRepo";
 
 interface ReadButtonProps {
@@ -31,7 +32,7 @@ export function ReadButton({ book, isMissing, visible, variant, onSelect, onActi
       type="button"
       tabIndex={-1}
       aria-label={isMissing ? `Cari ulang file ${book.title}` : `Baca ${book.title}`}
-      title={isMissing ? `Pilih lokasi baru untuk ${book.file_path}` : "Langsung baca (Ctrl+Enter)"}
+      title={isMissing ? `Pilih lokasi baru untuk ${book.file_path}` : `Langsung baca (${modShortcut("Enter")})`}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation(); // not the book's click, which opens Detail Buku

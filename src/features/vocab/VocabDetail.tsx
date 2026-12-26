@@ -10,6 +10,7 @@ import type { VocabEntry } from "./vocabList";
 import { deleteVocab, listContexts, onVocabChanged, setVocabNote, setVocabStatus, type VocabContext } from "./vocabRepo";
 import { BaseWordView, DeleteWord, MeaningActions, NoteField, wordButton } from "./wordParts";
 import { findOccurrences, wordIndex } from "./words";
+import { formatCount } from "../../lib/format";
 
 interface VocabDetailProps {
   entry: VocabEntry;
@@ -92,7 +93,7 @@ export function VocabDetail({ entry, onClose, onOpenContext, onOpenSaved }: Voca
     >
       <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <h2 className="min-w-0 text-lg font-semibold break-words">{word.word}</h2>
+          <h2 className="min-w-0 text-title break-words">{word.word}</h2>
           {word.lang !== "und" && (
             <span className="text-caption font-medium text-muted uppercase" title="Bahasa buku">
               {word.lang}
@@ -155,7 +156,7 @@ export function VocabDetail({ entry, onClose, onOpenContext, onOpenSaved }: Voca
 
         <section aria-label="Konteks" className="flex flex-col gap-2">
           <h3 className="text-caption font-medium text-muted">
-            Konteks{contexts ? ` (${contexts.length})` : ""}
+            Konteks{contexts ? ` (${formatCount(contexts.length)})` : ""}
           </h3>
           {contexts?.length === 0 && <p className="text-caption text-muted">Tidak ada konteks (bukunya sudah dihapus dari Library).</p>}
           <ul className="flex flex-col gap-2">

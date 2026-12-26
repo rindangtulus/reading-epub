@@ -1,5 +1,5 @@
 import { IconArrowLeft, IconBookmark, IconFullscreen, IconFullscreenExit, IconToc } from "../../lib/icons";
-import { isMacPlatform } from "./shortcutGuide";
+import { modShortcut } from "../../lib/platform";
 import { CHROME_ATTR } from "./useAutoHideChrome";
 
 interface ReaderToolbarProps {
@@ -77,9 +77,9 @@ export function ReaderToolbar({
         className={`${iconButton} ${sidebarOpen && bookAvailable ? "text-accent" : ""}`}
         onClick={onToggleSidebar}
         disabled={!bookAvailable}
-        aria-label="Daftar isi, highlight, bookmark, dan cari"
+        aria-label="Daftar Isi, Highlight, Bookmark, dan Cari"
         aria-pressed={sidebarOpen}
-        title="Daftar isi, highlight, bookmark, dan cari (S)"
+        title="Daftar Isi, Highlight, Bookmark, dan Cari (S)"
       >
         <IconToc />
       </button>
@@ -99,7 +99,7 @@ export function ReaderToolbar({
           disabled={!bookAvailable}
           aria-label="Tandai halaman ini"
           aria-pressed={bookmarked}
-          title={`${bookmarked ? "Hapus tanda halaman ini" : "Tandai halaman ini"} (${isMacPlatform() ? "⌘" : "Ctrl"}+B)`}
+          title={`${bookmarked ? "Hapus tanda halaman ini" : "Tandai halaman ini"} (${modShortcut("B")})`}
         >
           <IconBookmark filled={bookmarked} />
         </button>
@@ -115,7 +115,7 @@ export function ReaderToolbar({
         </button>
         <button
           type="button"
-          className={`${iconButton} text-[15px] font-semibold tracking-tight ${settingsOpen ? "text-accent" : ""}`}
+          className={`${iconButton} text-heading tracking-tight ${settingsOpen ? "text-accent" : ""}`}
           onClick={onOpenSettings}
           aria-label="Pengaturan baca"
           aria-haspopup="dialog"

@@ -30,6 +30,7 @@ import {
   type SessionRow,
 } from "./stats";
 import { listBookTotals, listFinishes, listSessions, type BookReadingTotals } from "./statsRepo";
+import { formatCount } from "../../lib/format";
 
 interface StatsPageProps {
   library: LibraryApi;
@@ -58,7 +59,6 @@ const SORT_OPTIONS: ReadonlyArray<SegmentOption<BookSort>> = [
 /** Minutes on the daily chart's axis. */
 const MINUTE_STEPS = [5, 10, 15, 30, 60, 90, 120, 180, 240, 360, 480, 720];
 const COUNT_STEPS = [1, 2, 5, 10, 20, 50, 100];
-const count = new Intl.NumberFormat("id");
 const hours = new Intl.NumberFormat("id", { maximumFractionDigits: 1 });
 
 /** Statistik (CLAUDE.md "Statistik membaca"): summary, two charts, and reading per book. */
@@ -120,7 +120,7 @@ export function StatsPage({ library, onOpenBook, covered, onOpenVocab, onShowCol
         value: m.count,
         axisLabel: m.month === 0 ? `${MONTH_NAMES[0]} ${String(m.year).slice(2)}` : MONTH_NAMES[m.month],
         name: formatMonth(m.year, m.month),
-        valueText: `${count.format(m.count)} buku`,
+        valueText: `${formatCount(m.count)} buku`,
       })),
     [data, day],
   );
@@ -202,10 +202,10 @@ export function StatsPage({ library, onOpenBook, covered, onOpenVocab, onShowCol
               <Tile label="Bulan ini" value={formatDuration(summary.month)} />
               <Tile
                 label="Rentetan"
-                value={`${count.format(streak)} hari`}
+                value={`${formatCount(streak)} hari`}
                 note={streak > 0 ? "Membaca berturut-turut" : "Baca hari ini untuk memulai"}
               />
-              <Tile label={`Buku selesai ${year}`} value={count.format(finishedThisYear)} />
+              <Tile label={`Buku selesai ${year}`} value={formatCount(finishedThisYear)} />
             </dl>
           </section>
 
@@ -233,11 +233,11 @@ export function StatsPage({ library, onOpenBook, covered, onOpenVocab, onShowCol
               <BarChart
                 title="Buku selesai per bulan"
                 titleId="stats-finished"
-                subtitle={`12 bulan terakhir · ${count.format(monthTotal)} buku`}
-                label={`Buku selesai per bulan, 12 bulan terakhir, total ${count.format(monthTotal)} buku`}
+                subtitle={`12 bulan terakhir · ${formatCount(monthTotal)} buku`}
+                label={`Buku selesai per bulan, 12 bulan terakhir, total ${formatCount(monthTotal)} buku`}
                 bars={monthBars}
                 ticks={monthTicks}
-                formatTick={(n) => count.format(n)}
+                formatTick={(n) => formatCount(n)}
                 tableHeaders={["Bulan", "Buku selesai"]}
                 height={160}
               />
@@ -285,7 +285,7 @@ export function StatsPage({ library, onOpenBook, covered, onOpenVocab, onShowCol
                           </span>
                         </span>
                         <span className="text-right text-body tabular-nums">{formatDuration(totals.seconds)}</span>
-                        <span className="text-right text-body tabular-nums">{count.format(totals.sessions)}</span>
+                        <span className="text-right text-body tabular-nums">{formatCount(totals.sessions)}</span>
                         <span className="text-right text-caption text-muted tabular-nums">
                           {formatRelative(totals.last_read_at, now)}
                         </span>

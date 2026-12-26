@@ -60,6 +60,7 @@ import {
   WOOD_DARK,
   WOOD_LIGHT,
 } from "./shelfLayout";
+import { formatCount } from "../../lib/format";
 
 interface BookShelfViewProps {
   books: readonly BookSummary[];
@@ -134,8 +135,6 @@ const PLANK: CSSProperties = {
 /** The dragged book leans a little (CLAUDE.md "Shelf" > Drag). */
 const TILT = "rotate(4deg)";
 
-const count = new Intl.NumberFormat("id");
-
 /** Auto-scroll while dragging: how close to the top/bottom edge it starts, and its top speed. */
 const AUTO_SCROLL_EDGE = 72;
 const AUTO_SCROLL_MAX_SPEED = 24;
@@ -152,7 +151,7 @@ function placeText(display: ShelfDisplay, target: number): string {
   const { layout, gapSlot } = display;
   const shelf = layout.shelfOf[gapSlot];
   const onShelf = gapSlot - layout.shelves[shelf].start + 1;
-  return `rak ${count.format(shelf + 1)}, posisi ${count.format(onShelf)} di rak itu, urutan ${count.format(target + 1)} dari ${count.format(display.slots.length)}`;
+  return `rak ${formatCount(shelf + 1)}, posisi ${formatCount(onShelf)} di rak itu, urutan ${formatCount(target + 1)} dari ${formatCount(display.slots.length)}`;
 }
 
 const KEYBOARD_HELP =

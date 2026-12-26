@@ -10,6 +10,7 @@ import {
   type HighlightColor,
 } from "./highlightColors";
 import type { Highlight } from "./highlightsRepo";
+import { formatCount } from "../../lib/format";
 
 interface HighlightListProps {
   highlights: readonly Highlight[];
@@ -136,9 +137,9 @@ export function HighlightList({
         <div className="flex items-center gap-2">
           <p role="status" className="min-w-0 flex-1 text-caption text-muted">
             {filtered
-              ? `${shown.length} dari ${highlights.length} highlight`
+              ? `${formatCount(shown.length)} dari ${formatCount(highlights.length)} highlight`
               : highlights.length
-                ? `${highlights.length} highlight`
+                ? `${formatCount(highlights.length)} highlight`
                 : "Belum ada highlight untuk diekspor"}
           </p>
           <button

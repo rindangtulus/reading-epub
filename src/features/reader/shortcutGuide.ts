@@ -1,3 +1,4 @@
+import { modKey } from "../../lib/platform";
 import type { ReaderKeyHandlers } from "./useReaderKeys";
 
 /** Placeholder for Ctrl (Windows, Linux) or ⌘ (macOS). */
@@ -48,7 +49,7 @@ export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
     action: "onFontSize",
   },
   { label: "Tema berikutnya", combos: [{ keys: ["T"], event: { key: "t" } }], action: "onNextTheme" },
-  { label: "Buka / tutup sidebar (daftar isi, highlight, bookmark, cari)", combos: [{ keys: ["S"], event: { key: "s" } }], action: "onToggleSidebar" },
+  { label: "Buka / tutup sidebar (Daftar Isi, Highlight, Bookmark, Cari)", combos: [{ keys: ["S"], event: { key: "s" } }], action: "onToggleSidebar" },
   {
     label: "Tandai halaman ini / hapus tandanya",
     combos: [{ keys: [MOD, "B"], event: { key: "b", ctrlKey: true } }],
@@ -72,7 +73,9 @@ export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
   { label: "Simpan kata terpilih ke Vocab (1–4 kata)", combos: [{ keys: ["V"], event: { key: "v" } }], action: "onSaveWord" },
   { label: "Layar penuh", combos: [{ keys: ["F11"], event: { key: "F11" } }], action: "onToggleFullscreen" },
   {
-    label: "Kosongkan kotak cari, tutup catatan, kartu kata, popup, sidebar, atau panel, lalu keluar dari layar penuh",
+    label:
+      "Kosongkan kotak cari; tutup catatan, kartu kata, popup, atau panel; tutup sidebar bila fokus ada di dalamnya; " +
+      "di layar penuh: tutup sidebar, lalu keluar dari layar penuh",
     combos: [{ keys: ["Esc"], event: { key: "Escape" } }],
     action: "onEscape",
   },
@@ -86,9 +89,5 @@ export const READER_SHORTCUTS: readonly ShortcutEntry[] = [
 
 /** The key caps of a combination on this platform: Ctrl, or ⌘ on a Mac. */
 export function keyCaps(combo: ShortcutCombo, mac: boolean): string[] {
-  return combo.keys.map((k) => (k === MOD ? (mac ? "⌘" : "Ctrl") : k));
-}
-
-export function isMacPlatform(): boolean {
-  return /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+  return combo.keys.map((k) => (k === MOD ? modKey(mac) : k));
 }

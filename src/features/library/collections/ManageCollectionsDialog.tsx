@@ -3,8 +3,7 @@ import { IconChevronDown, IconChevronUp, IconClose, IconTrash } from "../../../l
 import { primaryButton, secondaryButton } from "../buttons";
 import type { CollectionsApi } from "./useCollections";
 import { NAME_MAX_LENGTH, type Collection } from "./collections";
-
-const count = new Intl.NumberFormat("id");
+import { formatCount } from "../../../lib/format";
 
 const input =
   "h-8 min-w-0 flex-1 rounded-md border border-line bg-app px-2 text-body " +
@@ -112,7 +111,7 @@ export function ManageCollectionsDialog({ api, onClose }: { api: CollectionsApi;
 
         {collections.length === 0 ? (
           <p className="px-5 py-6 text-body text-muted">
-            Belum ada koleksi. Buat satu di atas, lalu tambahkan buku lewat Detail Buku → ⋯ → Tambah ke koleksi.
+            Belum ada koleksi. Buat satu di atas, lalu tambahkan buku lewat Detail Buku › ⋯ › Tambah ke koleksi.
           </p>
         ) : (
           <ul aria-label="Koleksi" className="min-h-0 flex-1 overflow-y-auto py-1">
@@ -148,7 +147,7 @@ export function ManageCollectionsDialog({ api, onClose }: { api: CollectionsApi;
                   <>
                     <span className="min-w-0 flex-1 truncate text-body">{c.name}</span>
                     <span className="mr-2 text-secondary text-muted tabular-nums">
-                      {count.format(index.get(c.id)?.size ?? 0)} buku
+                      {formatCount(index.get(c.id)?.size ?? 0)} buku
                     </span>
                     <button
                       type="button"

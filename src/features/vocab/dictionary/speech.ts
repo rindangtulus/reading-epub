@@ -45,7 +45,7 @@ const systemSpeech = (): SpeechLike | null =>
 /** No local voice speaks this language. */
 export class NoLocalVoiceError extends Error {
   constructor(lang: string) {
-    super(`Tidak ada suara lokal untuk bahasa "${lang}".`);
+    super(`Tidak ada suara lokal untuk bahasa “${lang}”.`);
   }
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { shortcutPanelOpen } from "../../lib/useGlobalShortcuts";
 
 export interface ReaderKeyHandlers {
   onLeft(): void;
@@ -44,6 +45,17 @@ const FONT_SIZE_KEYS: Readonly<Record<string, -1 | 0 | 1>> = {
 };
 
 /**
+ * Keys that still act while the "Aa" panel is open (F11 is handled before): the panel's own font
+ * size and theme, and Esc, which closes it. The page behind it stays put.
+ */
+function worksOverPanel(e: KeyboardEvent): boolean {
+  if (e.altKey) return false;
+  if (e.key === "Escape") return true;
+  if (e.ctrlKey || e.metaKey) return FONT_SIZE_KEYS[e.key] !== undefined;
+  return e.key === "t" || e.key === "T";
+}
+
+/**
  * Reader shortcuts (CLAUDE.md). Key presses inside the book's iframes are forwarded to `window`
  * by useFoliateView, so one listener covers both. None act while typing in a control.
  * - ArrowLeft / ArrowRight: page left / right (direction-aware in foliate-js)
@@ -56,6 +68,7 @@ const FONT_SIZE_KEYS: Readonly<Record<string, -1 | 0 | 1>> = {
  * - F11: full screen on / off
  * - Esc: close a note, the word card, a popup or an open panel, then leave full screen (see
  *   ReaderPage)
+ * While the "Aa" panel is open only Ctrl/Cmd + = / - / 0, T, F11 and Esc act (worksOverPanel).
  */
 export function useReaderKeys(handlers: ReaderKeyHandlers) {
   const ref = useRef(handlers);
@@ -72,6 +85,7 @@ export function useReaderKeys(handlers: ReaderKeyHandlers) {
         if (!e.repeat) ref.current.onToggleFullscreen();
         return;
       }
+      if (shortcutPanelOpen() && !worksOverPanel(e)) return;
       if (e.key === "F3" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         ref.current.onFindStep(e.shiftKey ? -1 : 1);

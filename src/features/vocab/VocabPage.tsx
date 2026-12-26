@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { EmptyState } from "../../lib/EmptyState";
 import { IconClose, IconSearch } from "../../lib/icons";
 import { PageHeader } from "../../lib/PageHeader";
+import { modShortcut } from "../../lib/platform";
 import { useNow } from "../../lib/useNow";
 import { ExportStatus } from "../highlights/useHighlightExport";
 import { formatRelative } from "../library/listing";
@@ -24,10 +25,10 @@ import {
 } from "./vocabList";
 import { onVocabChanged, setVocabStatus, VOCAB_STATUS_LABELS, type VocabContext, type VocabStatus } from "./vocabRepo";
 import { useMeaningLanguages } from "./vocabSettings";
+import { formatCount } from "../../lib/format";
 
 const ROW_HEIGHT = 60;
 const rowId = (id: number) => `vocab-word-${id}`;
-const count = new Intl.NumberFormat("id");
 
 const control =
   "h-8 rounded-md border border-line bg-app text-body focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent";
@@ -158,7 +159,7 @@ export function VocabPage({ bookFilter, filterNonce, covered, onOpenContext }: V
             title="Simpan kata yang tampil sebagai CSV (untuk Anki atau spreadsheet)"
             className="h-8 rounded-md border border-line px-3 text-body font-medium hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:text-muted"
           >
-            Ekspor CSV{shown.length ? ` (${count.format(shown.length)} kata)` : ""}
+            Ekspor CSV{shown.length ? ` (${formatCount(shown.length)} kata)` : ""}
           </button>
         }
       />
@@ -186,7 +187,7 @@ export function VocabPage({ bookFilter, filterNonce, covered, onOpenContext }: V
               }
             }}
             placeholder="Cari kata, arti, atau catatan"
-            aria-label="Cari kata, arti, atau catatan (Ctrl+F)"
+            aria-label={`Cari kata, arti, atau catatan (${modShortcut("F")})`}
             spellCheck={false}
             className={`${control} w-full pr-8 pl-8 placeholder:text-muted [&::-webkit-search-cancel-button]:hidden`}
           />
@@ -251,7 +252,7 @@ export function VocabPage({ bookFilter, filterNonce, covered, onOpenContext }: V
         </div>
 
         <p className="ml-auto text-secondary text-muted tabular-nums" aria-live="polite">
-          {shown.length === total ? `${count.format(total)} kata` : `${count.format(shown.length)} dari ${count.format(total)} kata`}
+          {shown.length === total ? `${formatCount(total)} kata` : `${formatCount(shown.length)} dari ${formatCount(total)} kata`}
         </p>
       </div>
 

@@ -3,6 +3,7 @@ import { RELATION_LABELS, type BaseMode, type BaseRelation } from "./dictionary/
 import { slotsFor } from "./dictionary/sources";
 import type { DefinitionsPayload, DictPayload, DictSource, MeaningLanguages } from "./dictionary/types";
 import type { VocabStatus, VocabWord } from "./vocabRepo";
+import { formatCount } from "../../lib/format";
 
 /** A saved word as the Vocab page lists it: the books it came from and its cached meanings. */
 export interface VocabEntry {
@@ -128,5 +129,5 @@ export function nextStatus(s: VocabStatus): VocabStatus {
 /** "Judul" or "Judul +2 buku". */
 export function booksLabel(books: VocabEntry["books"]): string {
   if (!books.length) return "";
-  return books.length === 1 ? books[0].title : `${books[0].title} +${books.length - 1} buku`;
+  return books.length === 1 ? books[0].title : `${books[0].title} +${formatCount(books.length - 1)} buku`;
 }

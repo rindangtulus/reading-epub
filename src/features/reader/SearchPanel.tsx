@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconChevronDown, IconChevronUp, IconSearch } from "../../lib/icons";
 import type { SearchHit } from "./bookSearch";
 import type { SearchStatus } from "./useBookSearch";
+import { formatCount } from "../../lib/format";
 
 /** Hits listed at first; more on request (the count covers them all). */
 const PAGE = 500;
@@ -38,12 +39,11 @@ export function groupHits(hits: readonly SearchHit[], limit = hits.length) {
 
 /** The line under the search box. */
 export function searchSummary(status: SearchStatus, count: number, current: number, progress: number): string {
-  const n = (x: number) => x.toLocaleString("id-ID");
-  const hits = `${n(count)} hasil`;
+  const hits = `${formatCount(count)} hasil`;
   if (status === "searching") return `Mencari… ${Math.floor(progress * 100)}%${count ? ` · ${hits}` : ""}`;
   if (status === "stopped") return `Pencarian dihentikan · ${hits}`;
   if (!count) return "Tidak ditemukan";
-  return current >= 0 ? `Hasil ${n(current + 1)} dari ${n(count)}` : hits;
+  return current >= 0 ? `Hasil ${formatCount(current + 1)} dari ${formatCount(count)}` : hits;
 }
 
 const iconButton =
@@ -213,8 +213,8 @@ export function SearchPanel({
               onClick={() => setLimit((l) => l + PAGE)}
               className="h-8 w-full rounded-md border border-line text-caption text-ink hover:bg-line/40 focus-visible:outline-2 focus-visible:outline-accent"
             >
-              Tampilkan {Math.min(PAGE, hits.length - limit).toLocaleString("id-ID")} hasil lagi (
-              {(hits.length - limit).toLocaleString("id-ID")} belum tampil)
+              Tampilkan {formatCount(Math.min(PAGE, hits.length - limit))} hasil lagi (
+              {formatCount(hits.length - limit)} belum tampil)
             </button>
           </div>
         )}

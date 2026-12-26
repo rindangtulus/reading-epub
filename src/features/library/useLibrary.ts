@@ -32,6 +32,17 @@ import { applyShelfMove, planShelfMove } from "./shelfDrag";
 /** How many file-existence checks run at once when the Library loads. */
 const EXISTS_CONCURRENCY = 4;
 
+/**
+ * Ctrl+O's import: the book to read (new or already in the Library); "cancelled" when no file
+ * was chosen; "failed" when the reason is shown in the Library (import error, the dialog
+ * couldn't open); "busy" while another import runs (its progress is in the Library).
+ */
+export type ReadingImport =
+  | { kind: "book"; book: BookSummary }
+  | { kind: "cancelled" }
+  | { kind: "failed" }
+  | { kind: "busy" };
+
 export interface LibraryApi {
   books: BookSummary[];
   loaded: boolean;
@@ -45,8 +56,8 @@ export interface LibraryApi {
   dismissNotice(): void;
   importFiles(): Promise<void>;
   importFolder(): Promise<void>;
-  /** Ctrl+O: import one file and resolve to its book (new or existing), or null. */
-  importForReading(): Promise<BookSummary | null>;
+  /** Ctrl+O: import one file to read it right away (see ReadingImport). */
+  importForReading(): Promise<ReadingImport>;
   cancelImport(): void;
   /** "Cari ulang file": choose the book's new location; resolves to the updated book or null. */
   relocate(book: BookSummary): Promise<BookSummary | null>;
@@ -196,15 +207,22 @@ export function useLibrary(): LibraryApi {
     if (dir) await runImport((signal) => findEpubFiles(dir, signal));
   }, [guardDialog, runImport]);
 
-  const importForReading = useCallback(async () => {
-    if (importing.current) return null;
-    const path = await guardDialog(pickEpubPath);
-    if (!path) return null;
+  const importForReading = useCallback(async (): Promise<ReadingImport> => {
+    if (importing.current) return { kind: "busy" };
+    let path: string | null;
+    try {
+      path = await pickEpubPath();
+    } catch (err) {
+      setNotice(`Dialog tidak bisa dibuka: ${errorMessage(err)}`);
+      return { kind: "failed" };
+    }
+    if (!path) return { kind: "cancelled" };
     const [outcome] = await runImport(async () => [path], { quiet: true });
-    if (!outcome || outcome.kind === "failed") return null;
+    if (!outcome) return { kind: "cancelled" }; // stopped before the file was read
+    if (outcome.kind === "failed") return { kind: "failed" };
     setMissing(outcome.book.id, false);
-    return outcome.book;
-  }, [guardDialog, runImport, setMissing]);
+    return { kind: "book", book: outcome.book };
+  }, [runImport, setMissing]);
 
   const cancelImport = useCallback(() => importing.current?.abort(), []);
 

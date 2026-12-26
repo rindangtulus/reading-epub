@@ -9,6 +9,7 @@ import { browserDictionaryName, browserDictionaryUrl } from "./sources";
 import type { DefinitionsPayload, Meaning } from "./types";
 import { ownDefinitions, RELATION_LABELS } from "./baseForm";
 import type { BaseMeaning, MeaningSlot } from "./useMeaning";
+import { formatCount } from "../../../lib/format";
 
 /** Definitions shown per part of speech before "Lihat semua" (CLAUDE.md "Tampilan arti"). */
 export const DEFINITIONS_PER_POS = 3;
@@ -40,7 +41,7 @@ export function LangLabel({ label }: { label: string }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex h-5 w-7 shrink-0 items-center justify-center rounded border border-line text-[10px] font-semibold tracking-wide text-muted"
+      className="inline-flex h-5 w-7 shrink-0 items-center justify-center rounded border border-line text-label font-semibold tracking-label text-muted"
     >
       {label}
     </span>
@@ -88,7 +89,7 @@ export function PronounceButton({ word, lang, audio }: { word: string; lang: str
       type="button"
       className={smallButton}
       disabled={state === "busy"}
-      aria-label={`Dengarkan pengucapan "${word}"`}
+      aria-label={`Dengarkan pengucapan “${word}”`}
       title={state === "error" ? "Pengucapan gagal diputar" : dictionaryAudio ? "Dengarkan pengucapan" : "Dengarkan pengucapan (suara perangkat)"}
       onClick={() => {
         controller.current?.abort();
@@ -305,7 +306,7 @@ function PartOfSpeech({ meaning, expanded = false }: { meaning: Meaning; expande
       </ol>
       {hidden > 0 && (
         <button type="button" className={`${smallButton} self-start`} onClick={() => setAll(true)}>
-          Lihat semua ({meaning.definitions.length})
+          Lihat semua ({formatCount(meaning.definitions.length)})
         </button>
       )}
       {meaning.synonyms.length > 0 && (
@@ -361,7 +362,7 @@ export function FullMeaning({
               <Message state={s} />
             ) : s.payload.kind === "translation" ? (
               <>
-                <p className="text-lg leading-6 font-semibold break-words">{s.payload.text}</p>
+                <p className="text-title break-words">{s.payload.text}</p>
                 {s.payload.alternatives.length > 0 && (
                   <p className="text-caption text-muted">Juga: {s.payload.alternatives.join(", ")}</p>
                 )}

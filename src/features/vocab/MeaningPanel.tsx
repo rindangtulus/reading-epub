@@ -32,7 +32,7 @@ export function MeaningPanel({ text, lang, saved }: MeaningPanelProps) {
     <section aria-label="Arti" aria-busy={slots.some((s) => s.state.status === "loading")} className="flex w-0 min-w-full flex-col gap-1.5 px-1.5 pt-1 pb-1.5">
       <div className="flex h-5 items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">Arti</span>
+          <span className="text-label font-semibold tracking-label text-muted uppercase">Arti</span>
           {word && <PronounceButton word={word} lang={lang} audio={audioOf(slots)} />}
           {saved && (
             <span className="truncate rounded-full bg-app px-2 text-caption text-muted" title="Status di Vocab">
@@ -60,7 +60,7 @@ export function MeaningPanel({ text, lang, saved }: MeaningPanelProps) {
       {lang === "und" ? (
         <p className="text-caption text-muted">Bahasa buku tidak diketahui, jadi arti tidak dicari.</p>
       ) : !slots.length ? (
-        <p className="text-caption text-muted">Tidak ada arti untuk pilihan "Bahasa arti" sekarang (Pengaturan › Vocab).</p>
+        <p className="text-caption text-muted">Tidak ada arti untuk pilihan “Bahasa arti” sekarang (Pengaturan › Vocab).</p>
       ) : expanded ? (
         <div className="max-h-[40vh] overflow-y-auto pr-1">
           <FullMeaning slots={slots} />

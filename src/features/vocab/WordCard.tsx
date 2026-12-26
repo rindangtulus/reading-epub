@@ -7,6 +7,7 @@ import { useMeaning } from "./dictionary/useMeaning";
 import { WORD_CARD_ATTR } from "./useWordCard";
 import { VOCAB_STATUS_LABELS, VOCAB_STATUSES, type VocabStatus, type VocabWord } from "./vocabRepo";
 import { BaseWordView, DeleteWord, MeaningActions, NoteField } from "./wordParts";
+import { formatCount } from "../../lib/format";
 
 interface WordCardProps {
   anchor: Box;
@@ -105,7 +106,7 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="min-w-0 text-lg font-semibold break-words">{word.word}</h2>
+          <h2 className="min-w-0 text-title break-words">{word.word}</h2>
           {word.lang !== "und" && (
             <span className="shrink-0 text-caption font-medium text-muted uppercase" title="Bahasa buku">
               {word.lang}
@@ -135,7 +136,7 @@ export function WordCard({ anchor, word, onStatus, onSaveNote, onDelete, onClose
         }}
       />
 
-      <NoteField note={word.user_note} onSave={onSaveNote} aside={`${word.contexts} konteks`} flushRef={flushNote} />
+      <NoteField note={word.user_note} onSave={onSaveNote} aside={`${formatCount(word.contexts)} konteks`} flushRef={flushNote} />
 
       {baseWord ? (
         <BaseWordView

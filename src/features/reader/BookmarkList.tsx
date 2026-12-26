@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { IconBookmark, IconTrash } from "../../lib/icons";
 import type { Bookmark } from "./bookmarksRepo";
-import { isMacPlatform } from "./shortcutGuide";
+import { modShortcut } from "../../lib/platform";
 import { useFocusAfterRemove } from "./useFocusAfterRemove";
 
 interface BookmarkListProps {
@@ -17,12 +17,11 @@ interface BookmarkListProps {
 export function BookmarkList({ bookmarks, onPage, onGo, onDelete }: BookmarkListProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const focusAfterRemove = useFocusAfterRemove(listRef);
-  const mod = isMacPlatform() ? "⌘" : "Ctrl";
 
   if (!bookmarks.length) {
     return (
       <p className="px-4 py-3 text-body text-muted">
-        Belum ada bookmark. Tekan {mod}+B atau tombol pita di atas untuk menandai halaman ini.
+        Belum ada bookmark. Tekan {modShortcut("B")} atau tombol pita di atas untuk menandai halaman ini.
       </p>
     );
   }

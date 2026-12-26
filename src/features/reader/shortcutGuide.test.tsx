@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useGlobalShortcuts } from "../../lib/useGlobalShortcuts";
+import { SHORTCUT_PANEL_ATTR, useGlobalShortcuts } from "../../lib/useGlobalShortcuts";
 import { keyCaps, READER_SHORTCUTS } from "./shortcutGuide";
 import { useReaderKeys, type ReaderKeyHandlers } from "./useReaderKeys";
 
@@ -77,6 +77,38 @@ describe("READER_SHORTCUTS", () => {
     press(smaller.event);
     press(READER_SHORTCUTS[2].combos[0].event);
     expect(handlers.onFontSize.mock.calls).toEqual([[1], [-1], [0]]);
+  });
+
+  it("while the Aa panel is open, only font size, theme and full screen act (Esc closes the panel)", () => {
+    const panel = document.createElement("dialog");
+    panel.setAttribute("open", "");
+    panel.setAttribute(SHORTCUT_PANEL_ATTR, "");
+    document.body.append(panel);
+    try {
+      const allowed = new Set(["onFontSize", "onNextTheme", "onToggleFullscreen"]);
+      for (const entry of READER_SHORTCUTS) {
+        for (const combo of entry.combos) {
+          vi.clearAllMocks();
+          press(combo.event);
+          const fired = Object.entries(calls()).filter(([, n]) => n > 0).map(([k]) => k);
+          const action = combo.event.key === "ArrowRight" ? "onRight" : entry.action;
+          expect(fired, `${entry.label}: ${combo.keys.join("+")}`).toEqual(allowed.has(action) ? [action] : []);
+        }
+      }
+      // Shift+T and Ctrl+Shift+= ("+") too; Alt never
+      vi.clearAllMocks();
+      press({ key: "T", shiftKey: true });
+      press({ key: "+", ctrlKey: true, shiftKey: true });
+      press({ key: "t", altKey: true });
+      expect(calls()).toMatchObject({ onNextTheme: 1, onFontSize: 1 });
+    } finally {
+      panel.remove();
+    }
+    // closed again: everything acts
+    vi.clearAllMocks();
+    press({ key: "ArrowRight" });
+    press({ key: "o", ctrlKey: true });
+    expect(calls()).toMatchObject({ onRight: 1, import: 1 });
   });
 
   it("names Ctrl on Windows and Linux, ⌘ on a Mac", () => {

@@ -23,6 +23,7 @@ import {
   saveCollectionMove,
   swapCollectionOrder,
 } from "./collectionsRepo";
+import { formatCount } from "../../../lib/format";
 
 export interface CollectionsApi {
   /** In their order. */
@@ -128,7 +129,7 @@ export function useCollections(): CollectionsApi {
       const count = latest.current.index.get(collection.id)?.size ?? 0;
       const ok = await confirm(
         `Koleksi “${collection.name}” akan dihapus.` +
-          (count ? `\n\n${count} buku di dalamnya tidak ikut terhapus dan tetap ada di Library.` : ""),
+          (count ? `\n\n${formatCount(count)} buku di dalamnya tidak ikut terhapus dan tetap ada di Library.` : ""),
         { title: "Hapus koleksi?", kind: "warning", okLabel: "Hapus", cancelLabel: "Batal" },
       );
       if (!ok) return false;

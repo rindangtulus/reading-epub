@@ -1,7 +1,9 @@
 import { forwardRef, type KeyboardEvent } from "react";
 import { IconArrowUp, IconClose, IconSearch } from "../../lib/icons";
+import { modShortcut } from "../../lib/platform";
 import type { Collection, CollectionIndex } from "./collections/collections";
 import { hasDirection, SORT_OPTIONS, type SortKey, type SortState } from "./listing";
+import { formatCount } from "../../lib/format";
 
 interface LibraryToolbarProps {
   query: string;
@@ -17,17 +19,14 @@ interface LibraryToolbarProps {
   collectionIndex: CollectionIndex;
   collectionId: number | null;
   onCollectionChange(id: number | null): void;
-  /** "Kelola koleksi…" */
+  /** The "Kelola…" button next to the collection filter. */
   onManageCollections(): void;
 }
 
 const ALL = "all";
-const MANAGE = "manage";
 
 const control =
   "h-8 rounded-md border border-line bg-app text-body focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent";
-
-const count = new Intl.NumberFormat("id");
 
 /** Search, collection filter, sort and book count; shared by the List, Grid and Shelf views. */
 export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(function LibraryToolbar(
@@ -75,8 +74,8 @@ export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={onSearchKeyDown}
           placeholder="Cari judul atau penulis"
-          aria-label="Cari judul atau penulis (Ctrl+F)"
-          title="Cari judul atau penulis (Ctrl+F)"
+          aria-label={`Cari judul atau penulis (${modShortcut("F")})`}
+          title={`Cari judul atau penulis (${modShortcut("F")})`}
           spellCheck={false}
           className={`${control} w-full pr-8 pl-8 placeholder:text-muted [&::-webkit-search-cancel-button]:hidden`}
         />
@@ -100,22 +99,26 @@ export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(
         <select
           id="library-collection"
           value={collectionId == null ? ALL : String(collectionId)}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === MANAGE) onManageCollections();
-            else onCollectionChange(v === ALL ? null : Number(v));
-          }}
+          onChange={(e) => onCollectionChange(e.target.value === ALL ? null : Number(e.target.value))}
           className={`${control} max-w-56 px-2`}
         >
           <option value={ALL}>Semua buku</option>
           {collections.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name} ({count.format(collectionIndex.get(c.id)?.size ?? 0)})
+              {c.name} ({formatCount(collectionIndex.get(c.id)?.size ?? 0)})
             </option>
           ))}
-          <option disabled>──────────</option>
-          <option value={MANAGE}>Kelola koleksi…</option>
         </select>
+        {/* A button, not an option in the list: arrow keys in the list only filter. */}
+        <button
+          type="button"
+          onClick={onManageCollections}
+          aria-label="Kelola koleksi"
+          title="Kelola koleksi"
+          className={`${control} px-2.5 hover:bg-panel`}
+        >
+          Kelola…
+        </button>
       </div>
 
       <div className="flex items-center gap-1.5">
@@ -159,7 +162,7 @@ export const LibraryToolbar = forwardRef<HTMLInputElement, LibraryToolbarProps>(
       </div>
 
       <p className="ml-auto text-secondary text-muted tabular-nums" aria-live="polite">
-        {shown === total ? `${count.format(total)} buku` : `${count.format(shown)} dari ${count.format(total)} buku`}
+        {shown === total ? `${formatCount(total)} buku` : `${formatCount(shown)} dari ${formatCount(total)} buku`}
       </p>
     </div>
   );

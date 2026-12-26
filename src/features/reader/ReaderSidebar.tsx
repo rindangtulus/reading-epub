@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { formatCount } from "../../lib/format";
 
 export const SIDEBAR_TABS = ["toc", "highlights", "bookmarks", "search"] as const;
 export type SidebarTab = (typeof SIDEBAR_TABS)[number];
@@ -91,7 +92,7 @@ export function ReaderSidebar({ tab, onTab, counts, onClose, focusRequest, child
             >
               {TAB_LABELS[t]}
               {count !== undefined && count > 0 && (
-                <span className="text-caption font-normal text-muted tabular-nums">{count}</span>
+                <span className="text-caption font-normal text-muted tabular-nums">{formatCount(count)}</span>
               )}
             </button>
           );

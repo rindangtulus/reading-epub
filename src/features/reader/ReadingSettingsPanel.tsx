@@ -16,7 +16,9 @@ import {
   type TimeLeftScope,
 } from "../settings/reading/readingSettings";
 import { THEME_IDS, THEMES, type ThemeId } from "../settings/reading/themes";
-import { isMacPlatform, keyCaps, READER_SHORTCUTS } from "./shortcutGuide";
+import { isMacPlatform } from "../../lib/platform";
+import { SHORTCUT_PANEL_ATTR } from "../../lib/useGlobalShortcuts";
+import { keyCaps, READER_SHORTCUTS } from "./shortcutGuide";
 
 interface ReadingSettingsPanelProps {
   /** Fixed-layout books (comics, picture books): only the theme applies. */
@@ -89,7 +91,7 @@ const THEME_OPTIONS = THEME_IDS.map((id) => ({
   icon: (
     <span
       aria-hidden
-      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] leading-none font-semibold"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-label leading-none font-semibold"
       style={{ background: THEMES[id].bg, color: THEMES[id].text, borderColor: THEMES[id].border }}
     >
       A
@@ -163,6 +165,7 @@ export function ReadingSettingsPanel({ fixedLayout, spreadSuppressed, onClose }:
       ref={dialogRef}
       tabIndex={-1}
       aria-labelledby="reading-settings-title"
+      {...{ [SHORTCUT_PANEL_ATTR]: "" }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

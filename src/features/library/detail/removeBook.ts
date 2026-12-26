@@ -1,7 +1,6 @@
 import { formatDuration } from "../../stats/stats";
 import type { BookDataCounts } from "../booksRepo";
-
-const number = new Intl.NumberFormat("id");
+import { formatCount } from "../../../lib/format";
 
 /**
  * "Ikut terhapus" lines of the removal confirmation (CLAUDE.md "Detail Buku" > hapus): only what
@@ -10,13 +9,13 @@ const number = new Intl.NumberFormat("id");
 export function removalLines(c: BookDataCounts): string[] {
   const lines: string[] = [];
   if (c.highlights > 0) {
-    const notes = c.notes > 0 ? ` (${number.format(c.notes)} dengan catatan)` : "";
-    lines.push(`${number.format(c.highlights)} highlight${notes}`);
+    const notes = c.notes > 0 ? ` (${formatCount(c.notes)} dengan catatan)` : "";
+    lines.push(`${formatCount(c.highlights)} highlight${notes}`);
   }
-  if (c.bookmarks > 0) lines.push(`${number.format(c.bookmarks)} bookmark`);
-  if (c.vocabContexts > 0) lines.push(`${number.format(c.vocabContexts)} konteks Vocab (katanya tetap ada di Vocab)`);
-  if (c.sessions > 0) lines.push(`${number.format(c.sessions)} sesi baca (${formatDuration(c.sessionSeconds)})`);
-  if (c.finishes > 0) lines.push(`${number.format(c.finishes)} kali tamat (Statistik)`);
+  if (c.bookmarks > 0) lines.push(`${formatCount(c.bookmarks)} bookmark`);
+  if (c.vocabContexts > 0) lines.push(`${formatCount(c.vocabContexts)} konteks Vocab (katanya tetap ada di Vocab)`);
+  if (c.sessions > 0) lines.push(`${formatCount(c.sessions)} sesi baca (${formatDuration(c.sessionSeconds)})`);
+  if (c.finishes > 0) lines.push(`${formatCount(c.finishes)} kali tamat (Statistik)`);
   return lines;
 }
 

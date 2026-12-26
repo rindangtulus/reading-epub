@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { byPosition } from "../reader/bookmarks";
 import { HIGHLIGHT_COLOR_LABELS } from "./highlightColors";
 import type { Highlight } from "./highlightsRepo";
+import { formatCount } from "../../lib/format";
 
 export interface ExportBook {
   title: string;
@@ -46,7 +47,7 @@ export function highlightsMarkdown(book: ExportBook, highlights: readonly Highli
   const date = exportedAt.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   const out: string[] = [`# ${escapeMarkdown(book.title.trim() || "Tanpa judul")}`, ""];
   if (book.author?.trim()) out.push(`**Penulis:** ${escapeMarkdown(book.author.trim())}`, "");
-  out.push(`*${highlights.length} highlight · diekspor ${date}*`, "");
+  out.push(`*${formatCount(highlights.length)} highlight · diekspor ${date}*`, "");
   for (const group of chapters(highlights)) {
     out.push(`## ${escapeMarkdown(group.chapter)}`, "");
     for (const h of group.items) {
