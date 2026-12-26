@@ -3,6 +3,7 @@ mod backup;
 mod data_commands;
 mod database;
 mod export;
+mod instance;
 mod profile;
 mod restore;
 #[cfg(feature = "test-hooks")]
@@ -14,17 +15,19 @@ mod test_hooks;
 compile_error!("the `test-hooks` feature is for test builds only and must not be in a release build");
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{Emitter, Manager, State, WebviewWindowBuilder, Window, WindowEvent};
+use tauri::{Emitter, Manager, RunEvent, State, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 use app_name::app_title;
 use database::DbStatus;
 use data_commands::DataState;
+use instance::{Claim, Instance};
 use profile::Profile;
 use restore::Dirs;
 
@@ -213,6 +216,8 @@ fn on_close_requested(window: &Window, api: &tauri::CloseRequestApi) {
     if gate.closing.swap(true, Ordering::SeqCst) {
         return; // a close is already waiting for the page; let it finish
     }
+    // From here on a new start waits for this one to end instead of asking for its window.
+    window.state::<Arc<Instance>>().leave();
     api.prevent_close();
     if window.emit(CLOSE_REQUESTED_EVENT, ()).is_err() {
         let _ = window.destroy();
@@ -247,6 +252,27 @@ pub fn run() {
         std::process::exit(2);
     });
     let profile_subdir = profile.as_ref().map(Profile::subdir);
+    let context: tauri::Context = tauri::generate_context!();
+
+    // Before anything touches the profile's data.
+    let claimed =
+        instance::claim(&context.config().identifier, profile.as_ref().map(Profile::name), instance::ANSWER_TIMEOUT);
+    let instance = match claimed {
+        Claim::First(instance) => instance,
+        Claim::Shown => return,
+        Claim::NoAnswer => {
+            let title = app_title(profile.as_ref().map(Profile::name));
+            show_startup_error(
+                &title,
+                &format!(
+                    "{title} sudah terbuka, tetapi tidak menjawab.\n\nTunggu sebentar lalu coba lagi. Bila tetap \
+                     begini, tutup {} lewat Task Manager.",
+                    app_name::APP_NAME
+                ),
+            );
+            std::process::exit(3);
+        }
+    };
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -258,6 +284,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
         .manage(CloseGate::default())
+        .manage(Arc::clone(&instance))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 on_close_requested(window, api);
@@ -291,6 +318,11 @@ pub fn run() {
             let db_url = format!("sqlite:{}", db_path.display());
 
             create_main_window(app, profile.as_ref())?;
+            let handle = app.handle().clone();
+            instance.listen(move |instance| {
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || show_main_window(&app, &instance));
+            });
             app.manage(AppPaths {
                 db_url,
                 covers_dir,
@@ -344,9 +376,20 @@ pub fn run() {
         test_hooks::test_restore_check
     ]);
 
-    builder
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+    builder.build(context).expect("error while building tauri application").run(|app, event| {
+        if let RunEvent::ExitRequested { .. } = event {
+            app.state::<Arc<Instance>>().leave();
+        }
+    });
+}
+
+/// The app was opened again: bring its window to the front.
+fn show_main_window(app: &tauri::AppHandle, instance: &Instance) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+    instance.answer();
 }
 
 /// The weekly backup, on its own thread and connection, once the app has been open for a moment.
