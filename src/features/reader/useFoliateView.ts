@@ -1,14 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import "foliate-js/view.js"; // registers the <foliate-view> custom element
 import {
-  makeBook,
-  NotFoundError,
   UnsupportedTypeError,
   type Book,
   type RelocateDetail,
   type ResolvedTarget,
   type View,
 } from "foliate-js/view.js";
+import { epubProblemMessage, openEpubBook } from "../../lib/epubBook";
 import type { PaginatorLayout } from "../settings/reading/paginatorLayout";
 import { findExtraLink } from "./extraLinks";
 import { guardBookSections, sectionFailed } from "./guardSections";
@@ -75,9 +74,10 @@ export interface FoliateViewApi {
 
 const PASSED_ON = ["load", "relocate", "create-overlay", "draw-annotation", "show-annotation", "external-link"] as const;
 
+/** Empty, broken and DRM-protected books read the same as at import (epubBook.ts). */
 function describeError(err: unknown): string {
-  if (err instanceof UnsupportedTypeError) return "Format file tidak didukung. Pilih file .epub.";
-  if (err instanceof NotFoundError) return "File kosong atau tidak ditemukan.";
+  const problem = epubProblemMessage(err);
+  if (problem) return problem;
   if (err instanceof Error) return `Buku tidak bisa dibuka: ${err.message}`;
   return "Buku tidak bisa dibuka.";
 }
@@ -311,7 +311,8 @@ export function useFoliateView(): FoliateViewApi {
       viewRef.current = view;
 
       try {
-        const book = await makeBook(file);
+        // Refuses DRM before any page is drawn (it would only show noise).
+        const book = await openEpubBook(file);
         // Every chapter is cleaned before it becomes a page (sanitizeSection); a book without
         // that hook is never shown.
         if (!guardBookSections(book)) throw new UnsupportedTypeError("No section hook");

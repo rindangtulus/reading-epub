@@ -1,6 +1,6 @@
-import { makeBook } from "foliate-js/view.js";
 import { colorFromText, readableTextColor } from "../../../lib/color";
 import { saveCover } from "../../../lib/covers";
+import { openEpubBook } from "../../../lib/epubBook";
 import { sha256Hex } from "../../../lib/hash";
 import { epubFile, fileExists, fileNameOf, readEpubBytes } from "../../../lib/openEpubFile";
 import {
@@ -61,7 +61,8 @@ export async function importEpub(path: string): Promise<ImportOutcome> {
       return { kind: "duplicate", path, book: existing };
     }
 
-    const book = await makeBook(epubFile(bytes, path));
+    // Empty, broken and DRM-protected files are refused here with their reason (epubBook.ts).
+    const book = await openEpubBook(epubFile(bytes, path));
     const fields = bookFieldsFrom(book.metadata, book.sections, fileNameOf(path), book.resources?.opf);
     const colors = await coverAndColors(book.getCover?.bind(book), file_hash, fields.title);
 

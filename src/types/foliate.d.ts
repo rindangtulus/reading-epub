@@ -68,6 +68,8 @@ declare module "foliate-js/view.js" {
     /** A file inside the book as text; null when it doesn't exist. */
     loadText?(uri: string): Promise<string | null>;
     isExternal?(uri: string): boolean;
+    /** Frees the book's blob URLs and loader (EPUB). */
+    destroy?(): void;
   }
 
   export interface RelocateDetail {
