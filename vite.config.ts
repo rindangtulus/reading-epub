@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin, type UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import process from "node:process";
@@ -58,8 +58,23 @@ function foliateWithoutPdf(): Plugin {
   };
 }
 
+/**
+ * The test hooks (VITE_TEST_HOOKS=1, see src/lib/testHooks.ts) must never ship. The Tauri CLI
+ * runs this build with TAURI_ENV_PLATFORM set, and with TAURI_ENV_DEBUG=true only for `tauri dev`
+ * and `tauri build --debug` (a release build gets no TAURI_ENV_DEBUG at all, checked with
+ * tauri-cli 2.13): refuse a release build with the hooks (the Rust side refuses the `test-hooks`
+ * feature in release the same way). A plain `vite build` for measurements stays possible.
+ */
+function refuseTestHooksInRelease(mode: string): void {
+  const env = loadEnv(mode, process.cwd(), ["VITE_", "TAURI_ENV_"]);
+  const tauriRelease = env.TAURI_ENV_PLATFORM !== undefined && env.TAURI_ENV_DEBUG !== "true";
+  if (env.VITE_TEST_HOOKS === "1" && tauriRelease) {
+    throw new Error("VITE_TEST_HOOKS=1 is for test builds only; a release build must not include the test hooks.");
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig(() => ({
+const config: UserConfig = {
   plugins: [foliateWithoutPdf(), react(), tailwindcss()],
 
   resolve: {
@@ -98,4 +113,9 @@ export default defineConfig(() => ({
     // foliate-js uses top-level await; WebView2 (Chromium) and WebKitGTK/WKWebView support it.
     target: ["es2022", "chrome111", "safari16"],
   },
-}));
+};
+
+export default defineConfig(({ command, mode }) => {
+  if (command === "build") refuseTestHooksInRelease(mode);
+  return config;
+});

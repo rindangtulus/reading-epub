@@ -47,6 +47,8 @@ declare module "foliate-js/view.js" {
     id: string | number;
     linear?: string;
     size?: number;
+    /** A link in this section, as a path inside the book (unchanged when external). */
+    resolveHref?(href: string): string;
     /** Parses the section's document (not rendered); missing for sections without one. */
     createDocument?(): Promise<Document>;
   }
@@ -61,6 +63,11 @@ declare module "foliate-js/view.js" {
     getCover?(): Promise<Blob | null> | null;
     /** EPUB only: the parsed package document. */
     resources?: { opf?: Document };
+    /** Where resources are announced before they become blob URLs ("load", "data" events). */
+    transformTarget?: EventTarget;
+    /** A file inside the book as text; null when it doesn't exist. */
+    loadText?(uri: string): Promise<string | null>;
+    isExternal?(uri: string): boolean;
   }
 
   export interface RelocateDetail {
@@ -146,7 +153,7 @@ declare module "foliate-js/view.js" {
     /** The book's language, from its metadata. */
     language?: { canonical?: string };
     lastLocation?: RelocateDetail | null;
-    open(book: File | Blob | string): Promise<void>;
+    open(book: File | Blob | string | Book): Promise<void>;
     close(): void;
     init(options: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>;
     goTo(target: string | number): Promise<unknown>;
@@ -224,6 +231,12 @@ declare module "foliate-js/epubcfi.js" {
   export function compare(a: string, b: string): number;
   /** The start (or with `toEnd`, the end) of a range CFI, as a CFI of one point. */
   export function collapse(cfi: string, toEnd?: boolean): string;
+  /** Parses a CFI into its parts (for toRange). */
+  export function parse(cfi: string): unknown;
+  /** The CFI of a range inside one section document (no spine step). */
+  export function fromRange(range: Range): string;
+  /** The range a section-level CFI (parsed) points at in `doc`. */
+  export function toRange(doc: Document, parts: unknown): Range;
 }
 
 declare module "foliate-js/text-walker.js" {

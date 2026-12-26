@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import "foliate-js/view.js"; // registers the <foliate-view> custom element
 import {
+  makeBook,
   NotFoundError,
   UnsupportedTypeError,
   type Book,
@@ -9,6 +10,8 @@ import {
   type View,
 } from "foliate-js/view.js";
 import type { PaginatorLayout } from "../settings/reading/paginatorLayout";
+import { findExtraLink } from "./extraLinks";
+import { guardBookSections, sectionFailed } from "./guardSections";
 
 export type ReaderStatus = "idle" | "loading" | "ready" | "error";
 
@@ -22,6 +25,11 @@ export type ReaderLocation = RelocateDetail & {
   reason?: string;
   /** Set while the book is being opened at its first place (not the reader moving). */
   opening?: boolean;
+  /**
+   * The section here couldn't be cleaned and shows an error instead (guardSections): this place
+   * is not the reader's position and must not be saved.
+   */
+  sectionError?: boolean;
 };
 
 /**
@@ -160,6 +168,28 @@ function atScrolledBookEdge(view: View, dir: 1 | -1): boolean {
   return dir > 0 ? (r.viewSize ?? 0) - (r.end ?? 0) <= 2 : (r.start ?? 0) <= 0;
 }
 
+/**
+ * Clicks on links foliate-js doesn't handle (image map areas, SVG xlink:href links, see
+ * findExtraLink): a link out of the book is blocked and announced like foliate-js's own
+ * ("external-link" on `events`); a link inside the book is followed.
+ */
+function handleExtraLinks(doc: Document, index: number, view: View, events: EventTarget) {
+  doc.addEventListener("click", (e) => {
+    const link = findExtraLink(e.target);
+    if (!link) return;
+    e.preventDefault();
+    const book = view.book;
+    const href = book?.sections[index]?.resolveHref?.(link.href) ?? link.href;
+    // foliate-js rewrote internal xlink:href links to blob URLs; there is no chapter to go to.
+    if (/^blob:/i.test(href)) return;
+    if (book?.isExternal?.(href)) {
+      events.dispatchEvent(new CustomEvent("external-link", { detail: { a: link.element, href_: link.href } }));
+    } else {
+      view.goTo(href).catch(console.error);
+    }
+  });
+}
+
 /** The book's language from its metadata (first one), for hyphenation. */
 function bookLanguage(book: Book | undefined): string | undefined {
   const lang = book?.metadata?.language;
@@ -257,12 +287,16 @@ export function useFoliateView(): FoliateViewApi {
         });
       }
       view.addEventListener("relocate", (e) => {
-        if (viewRef.current === view) setLocation({ ...e.detail, atEnd: view.renderer?.atEnd });
+        if (viewRef.current === view) {
+          const sectionError = sectionFailed(view.book, e.detail.section?.current);
+          setLocation({ ...e.detail, atEnd: view.renderer?.atEnd, sectionError });
+        }
       });
       view.addEventListener("load", (e) => {
         const { doc } = e.detail;
         forwardKeys(doc);
         forwardPointer(doc);
+        handleExtraLinks(doc, e.detail.index, view, events);
         prepareCursor(doc, cursorHiddenRef.current);
         // Hyphenation (hyphens: auto) needs a language: use the book's when the page has none.
         // Only the rendered copy changes, never the EPUB file.
@@ -277,7 +311,11 @@ export function useFoliateView(): FoliateViewApi {
       viewRef.current = view;
 
       try {
-        await view.open(file);
+        const book = await makeBook(file);
+        // Every chapter is cleaned before it becomes a page (sanitizeSection); a book without
+        // that hook is never shown.
+        if (!guardBookSections(book)) throw new UnsupportedTypeError("No section hook");
+        await view.open(book);
         if (seq !== openSeq.current) return null;
         // The view's relocate event leaves out the renderer's reason; this listener comes after
         // the view's own (same event), so it adds the reason to the location just set.
@@ -308,7 +346,7 @@ export function useFoliateView(): FoliateViewApi {
         return null;
       }
     },
-    [destroyView],
+    [destroyView, events],
   );
 
   /** Left/right in reading order: -1 back, +1 forward (right-to-left books swap them). */

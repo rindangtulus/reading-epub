@@ -8,11 +8,21 @@ import { VOCAB_STATUS_LABELS } from "./vocabRepo";
 export const CSV_HEADER = ["Kata", "Arti ID", "Arti EN", "Catatanku", "Konteks", "Buku", "Status"] as const;
 
 /**
- * A cell a spreadsheet would run as a formula ("=1+1", "+…", "@…", "-1+2") gets a leading
- * apostrophe. A dash before a space or a letter (dialogue: "- Ayo pergi") is left alone.
+ * Dialogue ("- Ayo pergi!", "- Ia berbisik (pelan)"): a dash, spaces, then a word, with nothing
+ * a spreadsheet needs to run something: no "|" (DDE, `-cmd|' /C calc'!A0`) and no function call
+ * (a name right before "(", `- HYPERLINK(…)`).
+ */
+const isDialogue = (cell: string) =>
+  /^- +\p{L}/u.test(cell) && !cell.includes("|") && !/[\p{L}\p{N}_.]\(/u.test(cell);
+
+/**
+ * A cell a spreadsheet could run as a formula gets a leading apostrophe: one starting with "=",
+ * "+", "@", a tab or CR, and every one starting with "-" except dialogue (isDialogue), which
+ * stays exactly as written.
  */
 export function guardFormula(cell: string): string {
-  return /^[=+@\t\r]/u.test(cell) || /^-(?![\s\p{L}])/u.test(cell) ? `'${cell}` : cell;
+  const risky = /^[=+@\t\r]/u.test(cell) || (cell.startsWith("-") && !isDialogue(cell));
+  return risky ? `'${cell}` : cell;
 }
 
 export function csvCell(value: string): string {

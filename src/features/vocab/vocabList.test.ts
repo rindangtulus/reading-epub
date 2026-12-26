@@ -90,9 +90,26 @@ describe("CSV", () => {
     expect(guardFormula("@SUM(A1)")).toBe("'@SUM(A1)");
     expect(guardFormula("-1+2")).toBe("'-1+2");
     expect(guardFormula("-=x")).toBe("'-=x");
-    expect(guardFormula("- Ayo pergi")).toBe("- Ayo pergi");
-    expect(guardFormula("-nya")).toBe("-nya");
     expect(guardFormula("kata")).toBe("kata");
+  });
+
+  it("guards every cell starting with a dash except dialogue", () => {
+    // DDE and function calls, with or without a space after the dash
+    expect(guardFormula("-cmd|' /C calc'!A0")).toBe("'-cmd|' /C calc'!A0");
+    expect(guardFormula("- cmd|' /C calc'!A0")).toBe("'- cmd|' /C calc'!A0");
+    expect(guardFormula('- HYPERLINK("http://a.test","x")')).toBe(`'- HYPERLINK("http://a.test","x")`);
+    expect(guardFormula("- x LOG10(5)")).toBe("'- x LOG10(5)");
+    expect(guardFormula("-abc")).toBe("'-abc");
+    expect(guardFormula("-nya")).toBe("'-nya");
+    expect(guardFormula("-\tcmd")).toBe("'-\tcmd");
+    expect(guardFormula("-")).toBe("'-");
+    // dialogue stays exactly as written
+    for (const line of ["- Ayo pergi", "- Ayo pergi!", "- Ia berbisik (pelan).", "-  Ya, tentu.", "- Éclair, katanya."]) {
+      expect(guardFormula(line)).toBe(line);
+    }
+    // other dashes are not "-"
+    expect(guardFormula("— Ayo pergi")).toBe("— Ayo pergi");
+    expect(guardFormula("– cmd|x")).toBe("– cmd|x");
   });
 
   it("one row per word: ID, EN, Catatanku, contexts, books, status", () => {

@@ -4,6 +4,11 @@ mod profile;
 #[cfg(feature = "test-hooks")]
 mod test_hooks;
 
+// Test-only commands must never ship: a release build with them fails here (the frontend's
+// VITE_TEST_HOOKS is refused the same way in vite.config.ts).
+#[cfg(all(feature = "test-hooks", not(debug_assertions)))]
+compile_error!("the `test-hooks` feature is for test builds only and must not be in a release build");
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -213,10 +218,25 @@ fn on_close_requested(window: &Window, api: &tauri::CloseRequestApi) {
     });
 }
 
+/// A native error box shown before the app (and any window) exists; returns when it is closed.
+#[cfg(desktop)]
+fn show_startup_error(title: &str, text: &str) {
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(title)
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+}
+
+#[cfg(not(desktop))]
+fn show_startup_error(_title: &str, _text: &str) {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let profile = profile::from_env().unwrap_or_else(|message| {
-        eprintln!("{message}");
+    let profile = profile::from_env().unwrap_or_else(|err| {
+        eprintln!("{}", err.message());
+        show_startup_error("Profil data tidak valid", &err.dialog_text());
         std::process::exit(2);
     });
     let profile_subdir = profile.as_ref().map(Profile::subdir);

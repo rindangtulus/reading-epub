@@ -497,6 +497,8 @@ export function ReaderPage({
   // (window size, font) doesn't.
   useEffect(() => {
     if (status !== "ready" || !location) return;
+    // A chapter that couldn't be cleaned shows an error page: not a place to save.
+    if (location.sectionError) return;
     const total = bookChars(location);
     const here = (Number.isFinite(location.fraction) ? location.fraction : 0) * total;
     const read = charsRead(lastChars.current, here, location.reason);
