@@ -4,6 +4,7 @@
  * and vendored libraries. Works offline. Throws when something has no license text or a license
  * that isn't in ALLOWED: a new dependency then needs a decision first.
  */
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -45,6 +46,17 @@ const FONT_NAMES: Readonly<Record<string, string>> = {
 };
 
 const LICENSE_FILE = /^(licen[cs]e|copying|copyright|notice|unlicense)/i;
+
+/**
+ * The official NuGet package whose loader (build/native/x64/WebView2LoaderStatic.lib) is the one in
+ * the webview2-com-sys crate, byte for byte. Its license files are in licenses/webview2.
+ */
+const WEBVIEW2_LOADER = {
+  version: "1.0.3800.47",
+  sha256: "89c6b872783b8f6c3cedbff618adb42082d455c615453ae10cfc753f1e8f25d8",
+};
+
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
 /** Shorter than this is no text at all ("MIT OR Apache-2.0"). */
 const SHORT_TEXT = 60;
@@ -158,6 +170,10 @@ class Collector {
       item.note = [item.note, "Paket ini tidak menyertakan teks lisensinya; ini teks standarnya."].filter(Boolean).join(" ");
     }
     return item;
+  }
+
+  problem(text: string) {
+    this.problems.push(text);
   }
 
   finish(groups: LicenseList["groups"]): LicenseList {
@@ -304,7 +320,8 @@ export function collectLicenses(root: string, triple = targetTriple()): LicenseL
     ]),
   ];
 
-  const rust = rustCrates(root, triple).map((p) => c.item(p));
+  const crates = rustCrates(root, triple);
+  const rust = crates.map((p) => c.item(p));
   // Shipped inside crates or by the compiler, so no package manager lists them.
   const other: LicenseItem[] = [
     {
@@ -324,15 +341,23 @@ export function collectLicenses(root: string, triple = targetTriple()): LicenseL
     }),
   ];
   if (triple.includes("windows")) {
+    // Linked into the app from the webview2-com-sys crate, which doesn't ship its license.
+    const dir = crates.find((p) => p.name === "webview2-com-sys")?.dir;
+    const loader = dir ? join(dir, "x64", "WebView2LoaderStatic.lib") : null;
+    if (!loader || !existsSync(loader) || sha256(loader) !== WEBVIEW2_LOADER.sha256) {
+      c.problem(`WebView2 Loader is not the one of SDK ${WEBVIEW2_LOADER.version} any more: see licenses/README.md`);
+    }
     other.push(
-      c.item({
-        name: "Microsoft Edge WebView2 Loader",
-        version: null,
-        license: "BSD-3-Clause",
-        dir: null,
-        authors: ["Microsoft Corporation. All rights reserved."],
-        source: "https://www.nuget.org/packages/Microsoft.Web.WebView2",
-      }),
+      c.item(
+        {
+          name: "Microsoft Edge WebView2 Loader",
+          version: WEBVIEW2_LOADER.version,
+          license: "BSD-3-Clause",
+          dir: null,
+          source: `https://www.nuget.org/packages/Microsoft.Web.WebView2/${WEBVIEW2_LOADER.version}`,
+        },
+        ["LICENSE.txt", "NOTICE.txt"].map((f) => join(root, "licenses", "webview2", f)),
+      ),
     );
   }
   for (const item of other) delete item.note;

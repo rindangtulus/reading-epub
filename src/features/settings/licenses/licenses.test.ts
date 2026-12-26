@@ -51,6 +51,14 @@ describe("the app's license list", () => {
     }
   });
 
+  it("has Microsoft's own license for the WebView2 loader", () => {
+    const [loader] = named("Microsoft Edge WebView2 Loader");
+    expect(loader?.version).toMatch(/^1\.0\./);
+    expect(loader?.note).toBeUndefined();
+    expect(list.texts[loader!.texts[0]]).toMatch(/^Copyright \(C\) Microsoft Corporation/);
+    expect(loader!.texts.some((t) => list.texts[t].startsWith("NOTICES AND INFORMATION"))).toBe(true);
+  });
+
   it("notices a bundled package that isn't listed", () => {
     const ids = ["C:\\x\\node_modules\\react\\index.js", "/x/node_modules/@dnd-kit/core/dist/a.js", "/x/src/main.tsx"];
     expect(unlistedPackages(ids, list)).toEqual([]);
