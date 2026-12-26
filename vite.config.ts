@@ -6,6 +6,8 @@ import process from "node:process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { LicenseList } from "./src/features/settings/licenses/licenseList.ts";
+import { collectLicenses, unlistedPackages } from "./scripts/licenses.ts";
 
 const host = process.env.TAURI_DEV_HOST;
 /** Dev server port: 1420 normally; `npm run tauri:test` uses another so both can run at once. */
@@ -65,6 +67,29 @@ function appNameInHtml(): Plugin {
 }
 
 /**
+ * `virtual:third-party-licenses`: the licenses of everything that ships (scripts/licenses.ts),
+ * for Pengaturan > Tentang. Made when the module is loaded, so a build without a complete list
+ * fails, and so does one that bundles an npm package the list doesn't name.
+ */
+function thirdPartyLicenses(): Plugin {
+  const ID = "virtual:third-party-licenses";
+  const RESOLVED = `\0${ID}`;
+  let list: LicenseList | null = null;
+  const get = () => (list ??= collectLicenses(fileURLToPath(new URL(".", import.meta.url))));
+  return {
+    name: "third-party-licenses",
+    resolveId: (source) => (source === ID ? RESOLVED : null),
+    // JSON.parse of a string: faster to load than the same data as JavaScript.
+    load: (id) => (id === RESOLVED ? `export default JSON.parse(${JSON.stringify(JSON.stringify(get()))});` : null),
+    generateBundle(_options, bundle) {
+      const modules = Object.values(bundle).flatMap((f) => (f.type === "chunk" ? f.moduleIds : []));
+      const missing = unlistedPackages(modules, get());
+      if (missing.length) this.error(`Bundled npm packages without a license entry: ${missing.join(", ")}`);
+    },
+  };
+}
+
+/**
  * The test hooks (VITE_TEST_HOOKS=1, see src/lib/testHooks.ts) must never ship. The Tauri CLI
  * runs this build with TAURI_ENV_PLATFORM set, and with TAURI_ENV_DEBUG=true only for `tauri dev`
  * and `tauri build --debug` (a release build gets no TAURI_ENV_DEBUG at all, checked with
@@ -81,7 +106,7 @@ function refuseTestHooksInRelease(mode: string): void {
 
 // https://vite.dev/config/
 const config: UserConfig = {
-  plugins: [foliateWithoutPdf(), appNameInHtml(), react(), tailwindcss()],
+  plugins: [foliateWithoutPdf(), appNameInHtml(), thirdPartyLicenses(), react(), tailwindcss()],
 
   resolve: {
     // Vendored foliate-js, imported as "foliate-js/view.js" (types in src/types/foliate.d.ts).

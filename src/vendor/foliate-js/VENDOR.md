@@ -2,8 +2,10 @@
 
 - Sumber: https://github.com/johnfactotum/foliate-js
 - Commit: `78914aef4466eb960965702401634c2cb348e9b1` (2026-05-01)
-- Lisensi: MIT (lihat `LICENSE` di folder ini). Library bawaan di `vendor/` (zip.js, fflate)
-  memakai lisensinya masing-masing.
+- Lisensi: MIT (lihat `LICENSE` di folder ini). Library bawaan di `vendor/`
+  memakai lisensinya masing-masing: zip.js BSD-3-Clause (`vendor/LICENSE-zip.js.txt`), fflate MIT
+  (`vendor/LICENSE-fflate.txt`). Kedua file itu tidak ada di repo foliate-js; diambil dari repo
+  resminya (zip.js v2.7.52, fflate v0.8.2) dan dibaca `scripts/licenses.ts`.
 
 Disalin dari repo resmi tanpa folder `.git`. **Jangan mengubah file di folder ini.** Tipe
 TypeScript untuk library ini ada di `src/types/foliate.d.ts`.
@@ -85,7 +87,7 @@ Modul MOBI/FB2/CBZ dibiarkan untuk kemungkinan dukungan format lain nanti.
 ```sh
 git clone https://github.com/johnfactotum/foliate-js.git /tmp/foliate-js
 git -C /tmp/foliate-js checkout <commit>
-# hapus isi folder ini kecuali VENDOR.md, lalu salin semua file kecuali .git
+# hapus isi folder ini kecuali VENDOR.md dan vendor/LICENSE-*.txt, lalu salin semua file kecuali .git
 rm -rf pdf.js vendor/pdfjs   # ulangi penghapusan di atas
 ```
 

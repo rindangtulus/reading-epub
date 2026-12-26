@@ -10,6 +10,7 @@ import {
   useMeaningOnSelect,
   useVocabUnderline,
 } from "../vocab/vocabSettings";
+import { AboutSection } from "./AboutSection";
 import { APP_THEME_OPTIONS, useAppTheme } from "./appTheme";
 import { DataSection } from "./DataSection";
 
@@ -22,11 +23,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const Soon = () => <p className="text-caption text-muted">Segera hadir.</p>;
-
 /**
  * The app settings (CLAUDE.md "Pengaturan Aplikasi"), section by section. Everything is saved in
- * the `settings` table and applied at once. Sections whose controls are not built yet say so.
+ * the `settings` table and applied at once.
  */
 export function SettingsPage() {
   const [appTheme, setAppTheme] = useAppTheme();
@@ -103,7 +102,7 @@ export function SettingsPage() {
             <DataSection />
           </Section>
           <Section title="Tentang">
-            <Soon />
+            <AboutSection />
           </Section>
         </div>
       </div>
